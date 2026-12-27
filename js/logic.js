@@ -2,7 +2,7 @@
 import { cleanRoutine, W_BY_ID } from './workouts.js';
 import { cleanProgram } from './plan.js';
 import { cleanHabits } from './habits.js';
-import { cleanCoach, cleanSwaps, ours } from './coach.js';
+import { cleanCoach, cleanSwaps, cleanSkips, ours } from './coach.js';
 import { cleanBreaks } from './breaks.js';
 import { GOALS, cleanGoal, cleanBody } from './stats.js';
 import { EXERCISES, BY_ID, GROUPS, KIT, MUSCLES, isVariant } from './exercises.js';
@@ -209,7 +209,7 @@ export function clean(raw, defaults) {
   })).filter(x => x.ex.length || x.mode === 'walk').sort((a, b) => a.start - b.start);
   const list = (v, f, n = 200) => (Array.isArray(v) ? v.map(f).filter(Boolean).slice(0, n) : []);
   return { v: 1, setup: true, noted: raw.noted === true, levels, sessions, active: null, ...cleanHabits(raw), ...cleanBreaks(raw),
-    favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), program: cleanProgram(raw.program), coach: cleanCoach(raw.coach), swaps: cleanSwaps(raw.swaps),
+    favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), program: cleanProgram(raw.program), coach: cleanCoach(raw.coach), swaps: cleanSwaps(raw.swaps), skips: cleanSkips(raw.skips),
     goals: Array.isArray(raw.goals) ? list(raw.goals, cleanGoal, 50) : structuredClone(GOALS), body: list(raw.body, cleanBody, 5000).sort((a, b) => (a.d < b.d ? -1 : 1)), backupAt: num(raw.backupAt, 0, 1e6, 0), settings: {
     body: s.body === true, days: Array.isArray(s.days) && s.days.some(d => Number.isInteger(d) && d >= 0 && d < 7) ? [...new Set(s.days.filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort() : null,
     kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],

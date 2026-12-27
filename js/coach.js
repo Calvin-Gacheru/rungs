@@ -123,7 +123,7 @@ function mixed(name, c, now, used) {
 }
 
 /* ---------- the workouts ---------- */
-// c = { sessions, settings, coach, swaps }. Returns what the player runs.
+// c = { sessions, settings, coach, swaps, skips }. Returns what the player runs.
 export function main(c, now, d = dow(now)) {
   const W = WEEK[d]; if (!W) return null; const used = new Set(W.lift ? [lift(W.lift, c)] : []), items = [];
   const out = [], at = weekStart(now) + d * days + days / 2; // the same all day, and the same when looking ahead
@@ -159,10 +159,18 @@ export function morning(c, now, d = dow(now)) {
   return { name: 'Morning workout', src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items: [big3('squat', size('squat', .5, 8, 60)), big3('push', size('push', .6, 3, 40)), big3('pull', size('pull', .35, 2, 12)), ...core], ...(!id && { out: [was] }) };
 }
 export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60) + cardioMinutes(w);
+// Skipping a morning takes a reason and 200 words, so that doing it is easier. Being ill or hurt takes none, but closes the evening too.
+export const WHY = { slept: 'Overslept', busy: 'Busy', tired: 'Tired', mood: 'Not in the mood', ill: 'Ill or hurt' }, WORDS = 200;
+// The same word counts ten times at most, so one word over and over doesn't get there.
+export function words(text) { const n = {}; let all = 0; for (const w of String(text).toLowerCase().match(/[\p{L}\p{N}’']+/gu) || []) if ((n[w] = (n[w] || 0) + 1) <= 10) all++; return all; }
+export const cleanSkips = l => (Array.isArray(l) ? l.filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d) && Object.hasOwn(WHY, x.why)).map(x => ({ d: x.d, why: x.why, note: String(x.note || '').slice(0, 5000) })).slice(-60) : null);
+// Only the workout for now: the morning one, then from noon the main one, which stays shut until the morning is done or skipped.
+// Sunday has no main workout, so its morning one stays all day.
+export const NOON = 12;
 export function status(c, now) {
-  const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), d = dow(now), am = t.some(isMorning), pm = t.some(isMain), rest = d > 5;
-  const next = !am && (new Date(now).getHours() < 12 || rest || pm) ? 'morning' : !pm && !rest ? 'main' : am ? null : 'morning';
-  return { am, pm, rest, next, other: next === 'morning' ? (!pm && !rest ? 'main' : null) : next === 'main' ? (am ? null : 'morning') : null };
+  const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), am = t.some(isMorning), pm = t.some(isMain), rest = dow(now) > 5, early = new Date(now).getHours() < NOON;
+  const skip = c.skips?.find(x => x.d === k) || null, ill = skip?.why === 'ill', shut = !early && !rest && !am && !pm && !skip;
+  return { am, pm, rest, early, skip, ill, shut, next: ill ? null : early || rest ? (am || skip ? null : 'morning') : pm ? null : shut ? 'morning' : 'main' };
 }
 
 /* ---------- numbers to aim for ---------- */

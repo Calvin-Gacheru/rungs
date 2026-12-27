@@ -5,6 +5,7 @@ import { animate, clipFiles } from './figure.js';
 import { move } from './library.js';
 import { player, stopPlayer, wakeUp } from './player.js';
 import { today, session } from './today.js';
+import { skip } from './skip.js';
 import { setup, settle, dropDraft, guess, SAFETY } from './setup.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { stopCharts } from './charts.js';
@@ -50,7 +51,8 @@ function render(top = true) {
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) { move(h.slice(5)); sec = 'today'; }
   else if (h === 'workout') player();
   else if (h === 'review') { progress('', top); sec = 'progress'; }
-  else if (sec === 'session' && st().setup) { session(h.slice(8)); sec = 'today'; }
+  else if (h === 'skip' && st().setup && skip()) sec = 'today';
+  else if (h === 'session' && st().setup && session()) sec = 'today';
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9), top);
   else if (h === 'habits') habits();
