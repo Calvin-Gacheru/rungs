@@ -1,7 +1,7 @@
 // Celebrations: confetti, and a picture of a workout or a finished day to share.
 import { dlg, sheet, toast, icon, act } from './ui.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), INK = ['#ffe14a', '#ffffff', '#9db5ff', '#ff6b4a'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), INK = ['#ffe14a', '#ffffff', '#1352d8', '#8fb1ff'];
 export function confetti() {
   if (calm.matches) return;
   const c = document.createElement('canvas'), W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'), t0 = performance.now(); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
@@ -16,9 +16,9 @@ export function confetti() {
 export async function card({ over, title, big, unit, rows = [] }) {
   await Promise.all([document.fonts.load('800 80px Archivo'), document.fonts.load('600 40px Archivo')]).catch(() => {});
   const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), M = 90; if ('fontStretch' in x) x.fontStretch = 'expanded';
-  x.fillStyle = '#1746c7'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 8; x.beginPath(); x.arc(W, H * .36, 330, 0, 7); x.stroke();
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.strokeStyle = '#1352d8'; x.lineWidth = 26; x.beginPath(); x.arc(W, H * .36, 330, 0, 7); x.stroke();
   const fit = (t, size, max, w = 800) => { do x.font = `${w} ${size}px Archivo, sans-serif`; while (x.measureText(t).width > max && (size -= 4) > 28); return size; };
-  x.fillStyle = '#dbe4ff'; fit(over, 42, W - 2 * M, 600); x.fillText(over, M, 150);
+  x.fillStyle = '#a5aab6'; fit(over, 42, W - 2 * M, 600); x.fillText(over, M, 150);
   x.fillStyle = '#fff'; const words = title.split(' '), lines = ['']; fit('x', 92, W); for (const w of words) { const t = `${lines.at(-1)} ${w}`.trim(); if (x.measureText(t).width > W - 2 * M && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; } lines.slice(0, 2).forEach((l, i) => { fit(l, 92, W - 2 * M); x.fillText(l, M, 270 + i * 100); });
   let y = 270 + Math.min(2, lines.length) * 100 + 200; x.fillStyle = '#ffe14a'; fit(String(big), 300, W - 2 * M); x.fillText(String(big), M - 8, y); y += 66; x.fillStyle = '#fff'; fit(unit, 48, W - 2 * M, 600); x.fillText(unit, M, y); y += 80;
   rows = rows.slice(0, 5); y = Math.max(y - 40, H - 200 - rows.length * 88);

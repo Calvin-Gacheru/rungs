@@ -20,7 +20,6 @@ const I = {
   star: '<path d="M12 4l2.4 5.2 5.6.7-4.1 3.9 1.1 5.600L12 16.6 7 19.400l1.1-5.600L4 9.900l5.6-.7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5l11 7-11 7z"/>',
 };
 export const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-export const LINES = '<svg class="lines" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M520 -10V410"/><circle cx="520" cy="200" r="120"/><path d="M-10 60H810M-10 350H810"/></svg>';
 export const chips = (name, opts, val, type = 'radio') => opts.map(([v, t]) => `<label><input type="${type}" name="${name}" value="${v}" ${(Array.isArray(val) ? val.map(String).includes(String(v)) : String(v) === String(val)) ? 'checked' : ''}><span>${t}</span></label>`).join('');
 export const options = (opts, val) => opts.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 

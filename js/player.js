@@ -8,7 +8,7 @@ import * as S from './store.js';
 import { figure, animate } from './figure.js';
 import { unlock, beep, buzz, say, hush, stayAwake } from './sound.js';
 import { confetti, shareBtn } from './party.js';
-import { $, main, dlg, esc, st, cfg, plural, unit, icon, LINES, chips, clockText, toast, save, confirmBox, act, app } from './ui.js';
+import { $, main, dlg, esc, st, cfg, plural, unit, icon, chips, clockText, toast, save, confirmBox, act, app } from './ui.js';
 
 let tickT, lastSec, spoke;
 const steps = a => L.order(a.items, a.own), curStep = a => steps(a)[a.log.length], isTimed = a => a.stage === 'warm' || a.stage === 'cool' || (a.stage === 'main' && a.mode !== 'sets');
@@ -157,7 +157,7 @@ export function finish() {
   const top = e => `${Math.max(...e.sets)}${BY_ID[e.id].hold || e.by === 'sec' ? ' s' : ''}`;
   const ses = { id: now, start: a.start, end, focus: a.focus, ex, note: '', mode: a.mode, ...(a.name && { name: a.name }), ...(a.src && { src: a.src }), ...(a.rounds && { rounds: a.rounds }), ...(a.light && { light: true }) };
   st().sessions = [...before, ses].sort((x, y) => x.start - y.start); st().active = null; app.changed(); const extra = app.saved?.(ses, a) || ''; save();
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px">${recs.length ? `<p class="tag on" style="display:inline-block">New best${recs.length === 1 ? '' : 's'}</p><h1 style="margin-top:12px">${recs.length === 1 ? `${BY_ID[recs[0].id].name}: ${Math.max(...recs[0].sets)} ${unit(BY_ID[recs[0].id])}` : `${recs.length} records in one workout`}</h1>${recs.length === 1 ? '' : `<ul class="warm" style="margin-top:12px">${recs.map(e => `<li><b>${BY_ID[e.id].name}</b><span>${top(e)}</span></li>`).join('')}</ul>`}` : '<h1>Workout saved</h1>'}
+  main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px">${recs.length ? `<p class="tag on" style="display:inline-block">New best${recs.length === 1 ? '' : 's'}</p><h1 style="margin-top:12px">${recs.length === 1 ? `${BY_ID[recs[0].id].name}: ${Math.max(...recs[0].sets)} ${unit(BY_ID[recs[0].id])}` : `${recs.length} records in one workout`}</h1>${recs.length === 1 ? '' : `<ul class="warm" style="margin-top:12px">${recs.map(e => `<li><b>${BY_ID[e.id].name}</b><span>${top(e)}</span></li>`).join('')}</ul>`}` : '<h1>Workout saved</h1>'}
     <dl class="stats" style="padding-bottom:0"><div><dt>minutes</dt><dd class="big">${Math.round((end - a.start) / 6e4)}</dd></div><div><dt>${a.rounds ? 'rounds' : 'sets'}</dt><dd class="big">${a.rounds || count}</dd></div><div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div></dl></div></section>
   <div class="wrap"><section class="sec" style="padding-bottom:0"><form id="feel"><fieldset><legend>How did it feel?</legend><div class="chips">${chips('feel', Object.entries(L.FEEL), '')}</div></fieldset><p class="soft small" id="feelnote" role="status" style="margin-top:10px">Your answer shapes what comes next.</p></form></section>${extra}<div id="ups"></div>
   <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note (optional)<textarea id="note" rows="2" maxlength="500" placeholder="Anything to remember for next time?"></textarea></label>

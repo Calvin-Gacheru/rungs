@@ -4,7 +4,7 @@ import { PROGRAMS, P_BY_ID } from './programs.js';
 import * as L from './logic.js';
 import * as P from './plan.js';
 import { figure } from './figure.js';
-import { $, main, dlg, st, cfg, esc, plural, niceDay, icon, LINES, chips, sheet, saveFile, toast, confirmBox, save, act, app } from './ui.js';
+import { $, main, dlg, st, cfg, esc, plural, niceDay, icon, chips, sheet, saveFile, toast, confirmBox, save, act, app } from './ui.js';
 
 const key = () => L.dayKey(Date.now()), show = k => niceDay(P.dayTime(k));
 export const closestBest = () => L.best('pushup', st().sessions);
@@ -17,7 +17,7 @@ export function program(id) {
   const p = P_BY_ID[id]; if (!p) return false;
   const pr = st().program?.id === id ? st().program : null, view = pr || P.begin(id, P.monday(key()), { base: closestBest() || 10 }), o = P.overview(view, st().sessions, key()), first = P.session(view, o.all[0], { levels: st().levels, settings: cfg(), sessions: st().sessions, best: closestBest() });
   const btn = (d, t, c = 'btn') => `<button class="${c}" data-do="${d}" data-id="${id}">${t}</button>`;
-  main.innerHTML = `<section class="court brief">${LINES}<div class="wrap hero"><div><a class="link" style="display:inline-block" href="#programs">All programs</a><h1>${p.name}</h1><p style="margin-top:8px">${p.about}</p>${pr ? `<p style="margin-top:8px"><strong>${pr.paused ? 'Paused' : o.over ? 'Finished' : o.notYet ? `Starts ${show(pr.from)}` : `Week ${o.week + 1} of ${p.weeks}`} · ${o.count} of ${o.all.length} done</strong></p>` : ''}
+  main.innerHTML = `<section class="court brief"><div class="wrap hero"><div><a class="link" style="display:inline-block" href="#programs">All programs</a><h1>${p.name}</h1><p style="margin-top:8px">${p.about}</p>${pr ? `<p style="margin-top:8px"><strong>${pr.paused ? 'Paused' : o.over ? 'Finished' : o.notYet ? `Starts ${show(pr.from)}` : `Week ${o.week + 1} of ${p.weeks}`} · ${o.count} of ${o.all.length} done</strong></p>` : ''}
     <div class="row" style="margin-top:14px">${pr ? (pr.paused ? btn('punpause', 'Carry on', 'btn go') : '<a class="btn go" style="margin:0;text-decoration:none" href="#today">Go to today</a>') : btn('pbegin', 'Start this program', 'btn go')}</div></div>${figure(first.items?.[0].id || 'pushup', { move: true })}</div></section>
   <div class="wrap">${p.needs === 'bar' && !cfg().bar ? '<section class="sec" style="padding-bottom:0"><div class="empty"><h3>This one needs a pull-up bar</h3><p>Turn it on in Settings when you have one. Until then, exercises are swapped for floor and table work.</p></div></section>' : ''}
   ${pr ? `<section class="sec" style="padding-bottom:0"><details class="more-opts"><summary>Change this program</summary><div class="row">${btn('pdays', 'Change days')}${pr.paused || o.over ? '' : btn('ppause', 'Pause')}${pr.paused || o.over ? '' : btn('prepeat', 'Repeat this week')}${btn('prestart', 'Restart')}${btn('pend', 'Leave program', 'btn bad')}</div>
