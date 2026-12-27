@@ -2,6 +2,7 @@
 import * as H from './habits.js';
 import { dayKey } from './logic.js';
 import { allClosed } from './party.js';
+import { section, small, milestone, canBreak } from './free.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, chips, options, sheet, toast, save, act, app } from './ui.js';
 
 const ART = {
@@ -34,22 +35,22 @@ function dress(li, h, k, tr) {
 }
 function head() {
   const s = H.summary(st().habits, now(), trained());
-  $('#hsum').textContent = !s.of ? 'Nothing left for this week' : s.open.length ? `${s.done.length} of ${s.of} done today` : 'All done today';
+  $('#hsum').textContent = !st().habits.length ? 'One day at a time' : !s.of ? 'Nothing left for this week' : s.open.length ? `${s.done.length} of ${s.of} done today` : 'All done today';
 }
 export function habits() {
   const l = st().habits; shownDay = now();
-  if (!l.length) return first();
-  main.innerHTML = `<section class="court rings"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hadd" aria-label="Add a habit">${icon('plus')}</button></div>
-    <ul>${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
+  if (!l.length && !st().breaks.length) return first();
+  main.innerHTML = `<section class="court rings"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
+    ${st().breaks.length && l.length ? '<h2 class="part">Building</h2>' : ''}<ul class="todo">${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
       <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
-    <p class="tipline">Tap a ring to tick it. Tap a name to see its calendar or change it.</p></div></section>`;
-  dressAll();
+    ${l.length ? '<p class="tipline">Tap a ring to tick it. Tap a name to see its calendar or change it.</p>' : ''}${section()}</div></section>`;
+  dressAll(); milestone();
 }
 function first() {
   main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:28px"><h1>Habits</h1><p style="margin-top:10px;max-width:46ch">Pick a few to start with. Each gets a ring that fills when you tap it.</p></div></section>
   <form class="wrap" id="hstart"><section class="sec"><fieldset><legend>Your first habits</legend><div class="chips">${chips('h', H.IDEAS.map((x, i) => [i, x[0]]), [0, 1, 2, 3, 4, 5], 'checkbox')}</div></fieldset>
     <p class="soft small" style="margin:14px 0 20px;max-width:60ch">Finishing a workout in Rungs ticks Workout for you. You can change any habit later, or add your own.</p>
-    <div class="row"><button class="btn solid" style="min-height:56px;font-size:18px">Start tracking</button><button type="button" class="btn" style="min-height:56px" data-do="hadd">Write my own</button></div></section></form>`;
+    <div class="row"><button class="btn solid" style="min-height:56px;font-size:18px">Start tracking</button><button type="button" class="btn" style="min-height:56px" data-do="hadd">Write my own</button></div><button type="button" class="link" style="margin-top:14px" data-do="badd">Or break a bad habit</button></section></form>`;
   $('#hstart').onsubmit = e => {
     e.preventDefault(); const t = Date.now(), pick = new FormData(e.target).getAll('h'); if (!pick.length) return toast('Tick at least one habit, or write your own.');
     st().habits = pick.map((i, n) => { const h = H.make(H.IDEAS[i], t + n); if (h.auto) h.per = cfg().goal; return h; }); save(); app.render();
@@ -70,7 +71,7 @@ function detail(id) {
     <div class="month"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${'<i></i>'.repeat(lead)}${Array.from({ length: len }, (_, i) => { const d = new Date(y, m, i + 1), x = dayKey(d), c = H.count(h, x, tr), on = c >= h.goal, locked = h.auto && tr.has(x);
       return `<button data-day="${x}" class="${on ? 'on' : c ? 'part' : ''} ${x === k ? 'today' : ''}" ${x > k ? 'disabled' : ''} aria-pressed="${on}" aria-label="${niceDay(d)}: ${on ? 'done' : c ? `${c} of ${h.goal}` : 'not done'}${locked ? ', from your workout' : ''}">${i + 1}</button>`; }).join('')}</div>
     <p class="soft small" style="margin-top:10px">Forgot to tick a day? Tap it.</p>
-    <div class="row" style="margin-top:16px"><button class="btn" id="hedit">Change habit</button><button class="btn bad" id="hdel">Delete</button></div>`);
+    <div class="row" style="margin-top:16px"><button class="btn" id="hedit">Change habit</button><button class="btn bad" id="hdel">Delete</button></div>${canBreak(h) ? `<button class="link" data-do="bchange" data-id="${h.id}">Count days free instead of ticking</button>` : ''}`);
   const again = focus => { app.render(false); detail(id); if (focus) $(focus, dlg)?.focus(); };
   const go = d => { month = Math.min(0, month + d); detail(id); $(d < 0 ? '#hprev' : month ? '#hnext' : '#hprev').focus(); };
   $('#hprev').onclick = () => go(-1); $('#hnext').onclick = () => go(1);
@@ -114,8 +115,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && /^
 // The rings on the Today screen: the same rings, small, in a row that scrolls sideways.
 export function row() {
   const l = st().habits; shownDay = now();
-  if (!l.length) return `<a class="promo" href="#habits"><strong>Add your habits</strong><span>Water, sleep, protein, or anything you like</span>${icon('right')}</a>`;
+  if (!l.length && !st().breaks.length) return `<a class="promo" href="#habits"><strong>Add your habits</strong><span>Water, sleep, protein, or anything you like</span>${icon('right')}</a>`;
   const open = [...l].sort((a, b) => H.isDone(a, shownDay, trained()) - H.isDone(b, shownDay, trained()));
-  return `<section class="mini"><div class="head"><h2>Habits</h2><a class="link" href="#habits" id="hsum"></a></div><ul class="rings">${open.map(h => `<li data-id="${h.id}">${ringBtn(h)}<span class="name" aria-hidden="true">${esc(h.name)}</span><span class="how"></span></li>`).join('')}</ul></section>`;
+  return `<section class="mini"><div class="head"><h2>Habits</h2><a class="link" href="#habits" id="hsum"></a></div><ul class="rings">${open.map(h => `<li data-id="${h.id}">${ringBtn(h)}<span class="name" aria-hidden="true">${esc(h.name)}</span><span class="how"></span></li>`).join('')}${small()}</ul></section>`;
 }
-export function dressAll() { const tr = trained(); for (const li of main.querySelectorAll('.rings li')) dress(li, find(li.dataset.id), shownDay, tr); if ($('#hsum')) head(); }
+export function dressAll() { const tr = trained(); for (const li of main.querySelectorAll('.rings li[data-id]')) dress(li, find(li.dataset.id), shownDay, tr); if ($('#hsum')) head(); }

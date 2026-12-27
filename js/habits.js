@@ -1,6 +1,8 @@
 // Habit rules, kept apart from the screen: what counts as done, streaks, checking saved habits, and combining two devices.
 // A habit is { id, name, icon, goal: times a day, per: days a week, auto: 'workout' ticks it from saved workouts,
 //   log: { day: times }, at: { day: ms } }. `at` dates the latest ticks, so two devices can be combined day by day.
+import { cleanBreaks, joinBreaks } from './breaks.js';
+
 export const ICONS = ['workout', 'water', 'protein', 'stretch', 'sleep', 'nodrink', 'book', 'walk', 'fruit', 'calm', 'pill', 'check'];
 export const IDEAS = [['Workout', 'workout', 1, 4, 'workout'], ['Water', 'water', 8, 7], ['Protein meals', 'protein', 3, 7], ['Stretch', 'stretch', 1, 7], ['In bed by 10:30', 'sleep', 1, 7], ['No soda', 'nodrink', 1, 7],
   ['Read 10 pages', 'book', 1, 7], ['Walk 20 minutes', 'walk', 1, 7], ['Fruit and vegetables', 'fruit', 1, 7], ['Quiet time', 'calm', 1, 7]];
@@ -80,9 +82,12 @@ export function join(a, b) {
   });
   return cleanHabits({ habits: [...both, ...other.values()], habitsGone: [...A.habitsGone, ...B.habitsGone] });
 }
+// Everything on the Habits screen, built or being broken, combined.
+export const joinAll = (a, b) => ({ ...join(a, b), ...joinBreaks(a, b) });
 // Before the saved state is swapped whole (restore, erase, undo): give its habits new ids and retire the current ones,
 // or syncing would mix the old habits back in.
 export function swapIn(next, now, old) {
-  let id = now; const was = cleanHabits(old), to = cleanHabits(next);
-  return { ...next, habits: to.habits.map(h => ({ ...h, id: id++ })), habitsGone: [...new Set([...was.habitsGone, ...to.habitsGone, ...was.habits.map(h => h.id), ...to.habits.map(h => h.id)])] };
+  let id = now; const was = cleanHabits(old), to = cleanHabits(next), wasB = cleanBreaks(old), toB = cleanBreaks(next);
+  return { ...next, habits: to.habits.map(h => ({ ...h, id: id++ })), habitsGone: [...new Set([...was.habitsGone, ...to.habitsGone, ...was.habits.map(h => h.id), ...to.habits.map(h => h.id)])],
+    breaks: toB.breaks.map(b => ({ ...b, id: id++ })), breaksGone: [...new Set([...wasB.breaksGone, ...toB.breaksGone, ...wasB.breaks.map(b => b.id), ...toB.breaks.map(b => b.id)])] };
 }
