@@ -40,23 +40,29 @@ export function variants(group, levels, s) {
   return EXERCISES.filter(e => e.group === group && isVariant(e) && usable(e, s) && e.from <= Math.max(0, i));
 }
 
-export function lastSets(id, sessions) {
+// The last time this was done as normal sets. Timed circuits and lighter weeks don't count.
+export function lastTime(id, sessions) {
   for (let i = sessions.length - 1; i >= 0; i--) {
-    const hit = sessions[i].ex.find(e => e.id === id && e.sets.length);
-    if (hit) return hit.sets;
+    if (sessions[i].light) continue;
+    const hit = sessions[i].ex.find(e => e.id === id && e.sets.length && !e.by);
+    if (hit) return { sets: hit.sets, feel: sessions[i].feel };
   }
   return null;
 }
 // Next target: last time's weakest set plus one (five seconds for holds), kept inside the range.
-export function target(id, sessions) {
-  const e = BY_ID[id], last = lastSets(id, sessions);
-  if (!last) return e.lo;
-  return Math.max(e.lo, Math.min(e.hi, Math.min(...last) + (e.hold ? 5 : 1)));
+// "Too easy" adds two more steps. "Too hard" goes one step down, and may drop a little below the range.
+export function target(id, sessions, lo = BY_ID[id].lo, hi = BY_ID[id].hi) {
+  const last = lastTime(id, sessions); if (!last) return lo;
+  const step = BY_ID[id].hold ? 5 : 1, n = Math.min(...last.sets) + step * (last.feel === 'hard' ? -1 : last.feel === 'easy' ? 3 : 1);
+  return Math.max(last.feel === 'hard' ? Math.ceil(lo * .6) : lo, Math.min(hi, n));
 }
+// Timed workouts have no reps to adjust, so the work time moves 5 seconds each time one felt easy or hard.
+export const shift = (src, sessions) => sessions.filter(x => x.src === src && !x.light).reduce((n, x) => Math.max(-10, Math.min(10, n + (x.feel === 'hard' ? -5 : x.feel === 'easy' ? 5 : 0))), 0);
+export const aim = (it, s) => it.per?.[Math.min(s, it.per.length - 1)] ?? it.target;
 // Three sets, all at the top of the range: ready for the next rung.
 export function ready(entry) {
   const e = BY_ID[entry.id];
-  return !!e && !isVariant(e) && entry.sets.length >= 3 && entry.sets.every(n => n >= e.hi);
+  return !!e && !isVariant(e) && !entry.by && entry.sets.length >= 3 && entry.sets.every(n => n >= e.hi);
 }
 
 export function generate({ focus, minutes, levels, settings: s, sessions, seed = sessions.length }) {
@@ -95,12 +101,14 @@ function pairUp(list) {
 export const estimate = p => Math.round(3 + p.items.reduce((a, i) => a + i.sets, 0) * (WORK + p.rest) / 60);
 
 // Exercises run in alternating pairs, so one muscle group rests while the other works.
-export function order(items) {
+// With `own`, only exercises marked `pair` are joined to the next one, as a superset; `go` means no rest before the next step.
+export function order(items, own = false) {
   const steps = [];
-  for (let i = 0; i < items.length; i += 2) {
-    const pair = [i, i + 1].filter(k => k < items.length);
+  for (let i = 0; i < items.length;) {
+    const join = i + 1 < items.length && (!own || items[i].pair), pair = join ? [i, i + 1] : [i];
     for (let s = 0; s < Math.max(...pair.map(k => items[k].sets)); s++)
-      for (const k of pair) if (s < items[k].sets) steps.push({ i: k, s });
+      for (const k of pair) if (s < items[k].sets) steps.push({ i: k, s, ...(own && join && k === i && s < items[i + 1].sets && { go: true }) });
+    i += pair.length;
   }
   return steps;
 }
@@ -122,9 +130,11 @@ export function suggest(sessions, s) {
   for (const x of sessions) for (const e of x.ex) { const k = AREA[BY_ID[e.id]?.group]; if (k in seen) seen[k] = Math.max(seen[k], x.start); }
   return Object.keys(seen).sort((a, b) => seen[a] - seen[b])[0];
 }
-export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.filter(e => e.id === id).flatMap(e => e.sets)));
+export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.filter(e => e.id === id && !e.by).flatMap(e => e.sets)));
 
 // Accept only well-formed data from a backup file; returns null if it isn't one.
+export const FEEL = { easy: 'Too easy', right: 'About right', hard: 'Too hard' };
+const MODE = ['sets', 'circuit', 'tabata', 'emom', 'amrap', 'walk'], text = (v, n) => String(v || '').slice(0, n);
 export function clean(raw, defaults) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sessions)) return null;
   const num = (v, a, b, d) => (Number.isFinite(v) && v >= a && v <= b ? v : d);
@@ -132,11 +142,13 @@ export function clean(raw, defaults) {
   for (const g in levels) { const e = BY_ID[raw.levels?.[g]]; if (e && e.group === g && !isVariant(e)) levels[g] = e.id; }
   const sessions = raw.sessions.filter(x => x && Number.isFinite(x.start) && Array.isArray(x.ex)).map((x, i) => ({
     id: Number.isFinite(x.id) ? x.id : x.start + i, start: x.start, end: num(x.end, x.start, x.start + DAY, x.start),
-    focus: AREAS[x.focus] ? x.focus : 'full', note: String(x.note || '').slice(0, 500),
-    ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round) })).filter(e => e.sets.length),
-  })).filter(x => x.ex.length).sort((a, b) => a.start - b.start);
+    focus: AREAS[x.focus] ? x.focus : 'full', note: text(x.note, 500),
+    ...(x.name && { name: text(x.name, 80) }), ...(x.src && { src: text(x.src, 80) }), ...(MODE.includes(x.mode) && { mode: x.mode }), ...(FEEL[x.feel] && { feel: x.feel }),
+    ...(Number.isInteger(x.rounds) && x.rounds > 0 && x.rounds < 1000 && { rounds: x.rounds }), ...(x.light === true && { light: true }),
+    ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round), ...(['sec', 'rep'].includes(e.by) && { by: e.by }) })).filter(e => e.sets.length),
+  })).filter(x => x.ex.length || x.mode === 'walk').sort((a, b) => a.start - b.start);
   return { v: 1, setup: true, levels, sessions, active: null, settings: {
     kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],
-    bar: typeof s.bar === 'boolean' ? s.bar : D.bar, sound: typeof s.sound === 'boolean' ? s.sound : D.sound,
+    bar: typeof s.bar === 'boolean' ? s.bar : D.bar, ...Object.fromEntries(['sound', 'voice', 'vibrate', 'awake', 'guide'].map(k => [k, typeof s[k] === 'boolean' ? s[k] : D[k] ?? true])),
     rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes) } };
 }

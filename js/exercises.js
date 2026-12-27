@@ -171,11 +171,6 @@ export const BY_ID = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 for (const e of EXERCISES) e.bar = e.kit.includes('bar');
 export const isVariant = e => e.from !== undefined;
 
-export const WARMUP = [
-  ['Arm circles', '10 each way'], ['Cat-cow', '8 slow'], ['Wrist rocks', '10 on hands and knees'],
-  ['Shoulder shrugs', '10 slow'], ['Deep squat hold', '30 seconds'],
-];
-
 // Placement questions: answer index -> starting exercise.
 export const PLACEMENT = {
   push: { q: 'Full push-ups in a row', a: [['None yet', 'incline-pushup'], ['1 to 5', 'knee-pushup'], ['6 to 12', 'pushup'], ['13 to 25', 'diamond-pushup'], ['More than 25', 'decline-pushup']] },

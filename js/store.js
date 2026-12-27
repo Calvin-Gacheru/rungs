@@ -2,7 +2,7 @@ import { clean, HOME_KIT } from './logic.js';
 const KEY = 'rungs.v1';
 export const DEFAULTS = {
   v: 1, setup: false,
-  settings: { bar: true, kit: HOME_KIT, sound: true, rest: 90, goal: 3, minutes: 30 },
+  settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 90, goal: 3, minutes: 30 },
   levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank', dips: 'bent-dip', back: 'superman-hold' },
   sessions: [], active: null,
 };
@@ -17,6 +17,8 @@ function load() {
     return c ? { ...c, setup: !!raw.setup, active: raw.active || null } : fresh();
   } catch { return fresh(); }
 }
+// The last moment a running workout was on screen, so a closed app can reopen paused in the right place.
+export const seen = { get: () => { try { return +localStorage.getItem('rungs.seen') || 0; } catch { return 0; } }, set: t => { try { localStorage.setItem('rungs.seen', t); } catch {} } };
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
 }

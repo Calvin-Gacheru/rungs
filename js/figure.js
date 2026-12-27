@@ -125,11 +125,11 @@ function gym(u, mid) {
 <path class="board" d="${boards.join('')}"/><path class="skirt" d="M${mid - X} ${back}H${mid + X}"/><rect x="${mid - 125}" y="113.2" width="250" height="1.6" fill="url(#${u}line)"/><ellipse cx="${mid}" cy="126" rx="125" ry="17" fill="url(#${u}pool)"/></g>`;
 }
 let made = 0;
-export function figure(id, { move = false, label = '' } = {}) {
-  const top = POSES[id][0].view === 'top';
+export function figure(id, { move = false, label = '', plain = false } = {}) {
+  const top = POSES[id][0].view === 'top', scene = move && !top && !plain;
   const a = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"', u = `f${made++}`;
   const [x, y, w, h] = frame(id);
-  return `<svg class="fig${move && !top ? ' scene' : ''}" viewBox="${x} ${y} ${w} ${h}" ${a}${move ? ` data-move="${id}" data-u="${u}"` : ''}>${defs(u)}${top ? '' : move ? gym(u, x + w / 2) : `<path class="ground" d="M${x + 3} 124H${x + w - 3}"/>`}${POSES[id][2].replaceAll('#ID', '#' + u)}<g>${body(id, still(id), u)}</g></svg>`;
+  return `<svg class="fig${scene ? ' scene' : ''}" viewBox="${x} ${y} ${w} ${h}" ${a}${move ? ` data-move="${id}" data-u="${u}"` : ''}>${defs(u)}${top ? '' : scene ? gym(u, x + w / 2) : `<path class="ground" d="M${x + 3} 124H${x + w - 3}"/>`}${POSES[id][2].replaceAll('#ID', '#' + u)}<g>${body(id, still(id), u)}</g></svg>`;
 }
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: true };
 let running = false;

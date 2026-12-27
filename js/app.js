@@ -1,8 +1,11 @@
-import { EXERCISES, BY_ID, GROUPS, KIT, WARMUP, PLACEMENT } from './exercises.js';
+import { EXERCISES, BY_ID, GROUPS, KIT, PLACEMENT } from './exercises.js';
 import * as L from './logic.js';
 import * as S from './store.js';
 import { figure, animate } from './figure.js';
 import { moves, move } from './library.js';
+import { start, player, stopPlayer, wakeUp, exList } from './player.js';
+import { timer } from './builder.js';
+import { canBuzz, canStayAwake } from './sound.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
 
 /* ---------- today ---------- */
@@ -17,23 +20,24 @@ function today() {
   if (!st().setup) return setup();
   if (!plan) makePlan();
   const now = Date.now(), wk = L.weekStart(now), done = L.daysIn(st().sessions, wk, now + 1), goal = cfg().goal;
-  const did = st().sessions.some(x => L.dayKey(x.start) === L.dayKey(now)), act = st().active;
+  const did = st().sessions.some(x => L.dayKey(x.start) === L.dayKey(now)), running = st().active;
   main.innerHTML = `
   <section class="court">${LINES}<div class="wrap hero">
-    <div><h1>${act ? 'Workout in progress' : `${L.FOCUS[plan.focus]}, about ${L.estimate(plan)} minutes`}</h1>
-      <p style="margin-top:10px">${act ? `You’ve logged ${plural(act.log.length, 'set')}. Pick up where you left off.` : did ? 'You’ve already trained today. Rest is fine too.' : `${plural(done, 'day')} trained this week, out of a goal of ${goal}.`}</p>
-      <button class="btn go" data-do="${act ? 'resume' : 'start'}">${act ? 'Resume workout' : 'Start workout'}</button>
-      ${act ? '<button class="link" data-do="discard">Discard it</button>' : ''}</div>
+    <div><h1>${running ? 'Workout in progress' : `${L.FOCUS[plan.focus]}, about ${L.estimate(plan)} minutes`}</h1>
+      <p style="margin-top:10px">${running ? `${esc(running.name || 'Your workout')} is paused. Pick up where you left off.` : did ? 'You’ve already trained today. Rest is fine too.' : `${plural(done, 'day')} trained this week, out of a goal of ${goal}.`}</p>
+      <button class="btn go" data-do="${running ? 'resume' : 'start'}">${running ? 'Resume workout' : 'Start workout'}</button>
+      ${running ? '<button class="link" data-do="discard">Discard it</button>' : ''}</div>
     ${figure(plan.items[0].id, { move: true, label: BY_ID[plan.items[0].id].name })}
   </div></section>
-  ${act ? '' : `<div class="wrap"><form class="sec opts" id="opts">
+  ${running ? '' : `<div class="wrap"><form class="sec opts" id="opts">
     <fieldset><legend>Train</legend><div class="chips">${chips('focus', Object.entries(L.FOCUS), plan.focus)}</div></fieldset>
     <fieldset><legend>Time</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), cfg().minutes)}</div></fieldset></form>
   <section class="sec" style="padding-top:0"><div class="head"><h2>Your workout</h2><button class="link" data-do="shuffle">Shuffle extras</button></div>
     <ol class="plan">${plan.items.map((it, i) => { const e = BY_ID[it.id]; return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a>
       <div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="dose">${it.sets} × ${it.target} <span class="soft" style="font-weight:400">${unit(e)}</span></p></div>
       <button class="icon" data-do="swap" data-i="${i}" aria-label="Swap ${e.name}" title="Swap">${icon('swap')}</button></li>`; }).join('')}</ol>
-    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section></div>`}`;
+    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section>
+  <section class="sec" style="padding-top:0"><h2>Against the clock</h2><p class="soft">Circuit, Tabata, EMOM or AMRAP, with any exercises you like.</p><p style="margin-top:12px"><a class="btn" style="text-decoration:none;color:inherit;display:inline-block" href="#timer">Set up a timed workout</a></p></section></div>`}`;
   const f = $('#opts');
   if (f) f.onchange = e => {
     if (e.target.name === 'focus') pick = e.target.value; else { cfg().minutes = +e.target.value; save(); }
@@ -65,88 +69,6 @@ function setup() {
   f.onsubmit = e => { e.preventDefault(); read(); st().setup = true; plan = pick = null; save(); location.hash = '#today'; render(); };
 }
 
-/* ---------- workout player ---------- */
-// active = {start, focus, items, rest, log:[{i,n}], phase, until, dur, value}
-let tickT, ac, lock;
-const steps = a => L.order(a.items);
-const curStep = a => steps(a)[a.log.length];
-function begin() {
-  st().active = { start: Date.now(), focus: plan.focus, items: structuredClone(plan.items), rest: plan.rest, log: [], phase: 'warm', until: 0, dur: 0 };
-  save(); wake(); location.hash = '#workout';
-}
-function wake() { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#workout' && st().active) wake(); });
-function beep(f = 880, d = .16) {
-  if (!cfg().sound || !ac) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-  o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
-}
-function player() {
-  const a = st().active; clearInterval(tickT);
-  if (!a) { location.replace('#today'); return; }
-  document.body.classList.add('playing');
-  const all = steps(a), k = curStep(a);
-  if (!k) return finish();
-  const it = a.items[k.i], e = BY_ID[it.id], n = a.log.length;
-  const head = `<div class="top"><button class="icon" style="color:#fff" data-do="leave" aria-label="Pause and leave">${icon('close')}</button><div class="bar" role="img" aria-label="${n} of ${all.length} sets done">${all.map((_, i) => `<i class="${i < n ? 'd' : i === n ? 'c' : ''}"></i>`).join('')}</div></div>`;
-  let b;
-  if (a.phase === 'warm') b = `<h1>Warm up first</h1><ul class="warm">${WARMUP.map(w => `<li><b>${w[0]}</b><span>${w[1]}</span></li>`).join('')}</ul><button class="btn go" data-do="warmed">I’m warm, start</button>`;
-  else if (a.phase === 'rest') b = `<p>Rest</p><div class="big clock" id="clock" role="timer"></div><div class="drain"><i id="drain"></i></div>
-    <div class="row"><button class="btn" data-do="more">Add 15 seconds</button><button class="btn go" style="margin:0" data-do="skip">Start next set</button></div>
-    <div class="nextup">${figure(e.id)}<div><p class="small">Next</p><h3>${e.name}</h3><p>Set ${k.s + 1} of ${it.sets}, ${it.target} ${unit(e)}</p></div></div><button class="link" data-do="undo">Undo last set</button>`;
-  else {
-    a.value ??= it.target;
-    b = `${figure(e.id, { move: true, label: e.name })}<div><h1>${e.name}</h1><p style="margin-top:6px">Set ${k.s + 1} of ${it.sets}. Aim for ${it.target} ${unit(e)}.</p></div>
-    ${a.phase === 'hold' ? `<div class="big clock" id="clock" role="timer">0</div><button class="btn go" data-do="stophold">Stop and log</button>` : `
-    <div class="count"><button data-do="less" aria-label="One less">−</button><output class="big" id="val" aria-live="polite">${a.value}</output><button data-do="plus" aria-label="One more">+</button></div>
-    ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">Start timer</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}
-    <p class="small">${e.how}</p>
-    <div class="row" style="justify-content:center">${[-1, 1].map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="link" data-do="tune" data-id="${o.id}">${d < 0 ? 'Too hard' : 'Too easy'}: ${o.name.toLowerCase()}</button>` : ''; }).join('')}${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
-  }
-  main.innerHTML = `<section class="court"><div class="wrap play">${head}<div class="stage">${b}</div></div></section>`;
-  if (a.phase === 'rest') { tickRest(a); tickT = setInterval(() => tickRest(a), 200); }
-  if (a.phase === 'hold') tickT = setInterval(() => tickHold(a, it), 200);
-  animate();
-}
-let lastSec;
-function tickRest(a) {
-  const left = Math.ceil((a.until - Date.now()) / 1000);
-  if (left <= 0) { clearInterval(tickT); beep(1180, .4); navigator.vibrate?.(300); a.phase = 'set'; save(); return player(); }
-  $('#clock').textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left;
-  $('#drain').style.width = Math.min(100, (left / a.dur) * 100) + '%';
-  if (left !== lastSec && left <= 3) beep(660); lastSec = left;
-}
-function tickHold(a, it) {
-  const s = Math.floor((Date.now() - a.until) / 1000); $('#clock').textContent = s;
-  if (s !== lastSec && s === it.target) { beep(1180, .4); navigator.vibrate?.(300); } lastSec = s;
-}
-function logSet(n) {
-  const a = st().active, k = curStep(a);
-  if (n > 0) a.log.push({ i: k.i, n }); else return toast('Log at least 1, or finish early.');
-  delete a.value;
-  if (curStep(a)) { a.phase = 'rest'; a.dur = a.rest; a.until = Date.now() + a.rest * 1000; } else a.phase = 'set';
-  save(); player();
-}
-function finish() {
-  const a = st().active; clearInterval(tickT); lock?.release().catch(() => {});
-  const ex = a.items.map((it, i) => ({ id: it.id, sets: a.log.filter(l => l.i === i).map(l => l.n) })).filter(e => e.sets.length);
-  if (!ex.length) { st().active = null; save(); location.hash = '#today'; return; }
-  const before = st().sessions, end = Date.now();
-  const recs = ex.filter(e => { const o = L.best(e.id, before); return o && Math.max(...e.sets) > o; });
-  // Only suggest moving up from the rung the person is actually on.
-  const ups = ex.filter(e => L.ready(e) && st().levels[BY_ID[e.id].group] === e.id).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
-  const ses = { id: end, start: a.start, end, focus: a.focus, ex, note: '' };
-  st().sessions = [...before, ses].sort((x, y) => x.start - y.start); st().active = null; plan = pick = null; seed = 0; save();
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px"><h1>Workout saved</h1>
-    <dl class="stats" style="padding-bottom:0"><div><dt>minutes</dt><dd class="big">${Math.max(1, Math.round((end - a.start) / 6e4))}</dd></div><div><dt>sets</dt><dd class="big">${a.log.length}</dd></div><div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div></dl></div></section>
-  <div class="wrap">${ups.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${ups.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">You hit the top of the range on every set of ${o.name.toLowerCase()}.</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : ''}
-  <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note (optional)<textarea id="note" rows="2" maxlength="500" placeholder="How did it feel?"></textarea></label>
-  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#progress">See progress</a></div></section></div>`;
-  $('#note').oninput = e => { ses.note = e.target.value; save(); };
-  scrollTo(0, 0);
-}
-const exList = x => `<ul>${x.ex.map(e => `<li><span>${BY_ID[e.id].name}</span><b>${e.sets.join(', ')}${BY_ID[e.id].hold ? ' s' : ''}</b></li>`).join('')}</ul>`;
-
 /* ---------- progress ---------- */
 let chartId = null, shown = 10;
 function progress() {
@@ -154,7 +76,7 @@ function progress() {
   const weeks = 16, first = new Date(wk); first.setDate(first.getDate() - 7 * (weeks - 1));
   const on = new Set(ss.map(x => L.dayKey(x.start)));
   const cells = Array.from({ length: weeks * 7 }, (_, i) => { const d = new Date(first); d.setDate(d.getDate() + i); const k = L.dayKey(d); return `<i class="${on.has(k) ? 'on' : ''} ${k === L.dayKey(now) ? 'today' : ''} ${d > now ? 'fut' : ''}" title="${niceDay(d)}${on.has(k) ? ': trained' : ''}"></i>`; }).join('');
-  const used = EXERCISES.filter(e => ss.some(x => x.ex.some(y => y.id === e.id)));
+  const used = EXERCISES.filter(e => ss.some(x => x.ex.some(y => y.id === e.id && !y.by)));
   if (!used.some(e => e.id === chartId)) chartId = [...used].sort((a, b) => ss.filter(x => x.ex.some(y => y.id === b.id)).length - ss.filter(x => x.ex.some(y => y.id === a.id)).length)[0]?.id;
   main.innerHTML = `<section class="court"><div class="wrap"><h1 style="padding-top:28px">Progress</h1><dl class="stats">
     <div><dt>of ${goalText(s.goal)} this week</dt><dd class="big">${L.daysIn(ss, wk, now + 1)}</dd></div><div><dt>weeks on goal in a row</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts in total</dt><dd class="big">${ss.length}</dd></div></dl></div></section>
@@ -162,14 +84,14 @@ function progress() {
     <div><h2 style="margin-bottom:8px">Your ladders</h2><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></div></section>
   ${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set per workout</h2><select id="which" aria-label="Exercise">${used.map(e => `<option value="${e.id}" ${e.id === chartId ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div><svg class="chart" id="chart"></svg></section>` : ''}
   <section class="sec" style="padding-top:0"><div class="head"><h2>History</h2><button class="btn" data-do="add">Add a past workout</button></div>
-  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
+  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `Felt: ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(' · ')}</p>` : ''}${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
   const w = $('#which'); if (w) { w.onchange = () => { chartId = w.value; draw(); }; ro.disconnect(); ro.observe($('#chart')); }
 }
 const goalText = g => `${g} ${g === 1 ? 'day' : 'days'}`;
 const ro = new ResizeObserver(() => draw());
 function draw() {
   const svg = $('#chart'); if (!svg || !chartId) return;
-  const e = BY_ID[chartId], pts = st().sessions.flatMap(x => x.ex.filter(y => y.id === chartId).map(y => ({ t: x.start, v: Math.max(...y.sets) }))).slice(-30);
+  const e = BY_ID[chartId], pts = st().sessions.flatMap(x => x.ex.filter(y => y.id === chartId && !y.by).map(y => ({ t: x.start, v: Math.max(...y.sets) }))).slice(-30);
   const W = svg.clientWidth, H = 210, l = 34, r = 18, t = 24, b = 28, max = Math.max(e.hi, ...pts.map(p => p.v)) * 1.1;
   const X = i => (pts.length < 2 ? (l + W - r) / 2 : l + (i / (pts.length - 1)) * (W - l - r)), Y = v => t + (1 - v / max) * (H - t - b);
   const top = pts.reduce((m, p, i) => (p.v >= pts[m].v ? i : m), 0), anchor = i => (i === 0 && pts.length > 1 ? 'start' : i === pts.length - 1 && pts.length > 1 ? 'end' : 'middle');
@@ -189,18 +111,18 @@ function editor(id) {
     <label class="f">Note<textarea id="ed-note" rows="2" maxlength="500"></textarea></label>
     <div class="row"><button class="btn solid">Save</button>${old ? '<button type="button" class="btn bad" id="ed-del">Delete workout</button>' : ''}</div></form>`;
   $('#ed-note').value = old?.note || '';
-  const read = () => { rows = rows.map((r, i) => ({ id: r.id, sets: [...dlg.querySelectorAll(`[data-r="${i}"]`)].map(x => Math.round(+x.value)) })); };
+  const read = () => { rows = rows.map((r, i) => ({ ...r, sets: [...dlg.querySelectorAll(`[data-r="${i}"]`)].map(x => Math.round(+x.value)) })); };
   const paint = () => { $('#rows').innerHTML = rows.map((r, i) => `<div class="ed"><div class="head"><h3>${BY_ID[r.id].name}</h3><button type="button" class="link" data-rm="${i}" aria-label="Remove ${BY_ID[r.id].name}">Remove</button></div><div class="row">${Array.from({ length: Math.max(3, r.sets.length + (r.sets.length < 10 ? 1 : 0)) }, (_, j) => `<input type="number" inputmode="numeric" min="0" max="9999" data-r="${i}" value="${r.sets[j] || ''}" aria-label="${BY_ID[r.id].name} set ${j + 1}, ${unit(BY_ID[r.id])}">`).join('')}</div></div>`).join(''); };
   paint();
   $('#ed-add').onchange = e => { if (!e.target.value) return; read(); rows.push({ id: e.target.value, sets: [] }); e.target.value = ''; paint(); };
   $('#rows').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { read(); rows.splice(+b.dataset.rm, 1); paint(); } };
   $('#ed').onsubmit = e => {
     e.preventDefault(); read();
-    const ex = rows.map(r => ({ id: r.id, sets: r.sets.filter(n => n > 0) })).filter(r => r.sets.length);
+    const ex = rows.map(r => ({ ...r, sets: r.sets.filter(n => n > 0) })).filter(r => r.sets.length);
     if (!ex.length) return toastIn('Enter at least one set.');
     const [y, m, d] = $('#ed-date').value.split('-').map(Number);
     const base = new Date(old ? old.start : Date.now()); base.setFullYear(y, m - 1, d); const start = base.getTime();
-    const x = { id: old?.id ?? Date.now(), start, end: old ? start + (old.end - old.start) : start, focus: old?.focus ?? guess(ex), ex, note: $('#ed-note').value.trim() };
+    const x = { ...old, id: old?.id ?? Date.now(), start, end: old ? start + (old.end - old.start) : start, focus: old?.focus ?? guess(ex), ex, note: $('#ed-note').value.trim() };
     st().sessions = [...st().sessions.filter(o => o !== old), x].sort((a, b) => a.start - b.start); plan = pick = null; save(); dlg.close(); render(false); toast('Workout saved');
   };
   const del = $('#ed-del');
@@ -218,11 +140,11 @@ function settings() {
     <div class="set" style="display:block"><fieldset><legend>Other kit I have</legend><div class="chips">${chips('kit', Object.entries(KIT).filter(([k]) => k !== 'bar'), s.kit, 'checkbox')}</div><p class="soft small" style="margin-top:8px">Workouts only use what’s ticked here.</p></fieldset></div>
     <div class="set"><label for="c-goal"><h3>Training days a week</h3><span class="soft small">Up to 3 suggests full body. 4 or more rotates push, pull and legs</span></label><select id="c-goal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === s.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <div class="set"><label for="c-rest"><h3>Rest between sets</h3><span class="soft small">15-minute workouts rest 60 seconds at most</span></label><select id="c-rest">${[...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === s.rest ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></div>
-    <div class="set"><label for="c-sound"><h3>Timer sounds</h3></label><input class="sw" type="checkbox" role="switch" id="c-sound" ${s.sound ? 'checked' : ''}></div></form>
+    ${[['voice', 'Voice cues', 'Says the exercise, “halfway”, “rest” and the last three seconds'], ['sound', 'Beeps', 'On an iPhone, turn Silent Mode off to hear them'], ['vibrate', 'Vibration', canBuzz() ? 'Buzzes when a timer ends' : 'This phone or browser doesn’t let websites vibrate'], ['awake', 'Keep the screen on', canStayAwake() ? 'While a workout is open' : 'Not supported by this browser. Set Auto-Lock to Never in your phone’s display settings while you train'], ['guide', 'Offer a warm-up and cool-down', 'Five minutes each. You can always skip them']].map(([k, t, d]) => `<div class="set"><label for="c-${k}"><h3>${t}</h3><span class="soft small">${d}</span></label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`).join('')}</form>
     <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, on this device only. Download a backup before you clear your browser or change phones.</p>
       <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
       <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></div>`;
-  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); s.sound = $('#c-sound').checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; plan = pick = null; save(); };
+  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide']) s[k] = $(`#c-${k}`).checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; plan = pick = null; save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup.');
@@ -231,33 +153,23 @@ function settings() {
 }
 /* ---------- actions ---------- */
 Object.assign(act, {
-  start: begin, resume: () => { wake(); location.hash = '#workout'; }, leave: () => { location.hash = '#today'; },
-  discard: () => confirmBox('Discard this workout?', 'The sets you logged in it will be lost.', 'Discard', () => { st().active = null; save(); render(); }),
+  start: () => start({ name: `${L.FOCUS[plan.focus]}, ${cfg().minutes} min`, focus: plan.focus, items: plan.items, rest: plan.rest }),
   shuffle: () => { seed++; makePlan(); render(false); }, swap: b => swapItem(+b.dataset.i),
-  up: b => { const e = BY_ID[b.dataset.id]; st().levels[e.group] = e.id; plan = null; save(); b.textContent = 'Moved up'; b.disabled = true; },
-  warmed: () => { wake(); st().active.phase = 'set'; save(); player(); },
-  plus: () => bump(1), less: () => bump(-1), log: () => logSet(st().active.value),
-  hold: () => { const a = st().active; a.phase = 'hold'; a.until = Date.now(); save(); player(); },
-  stophold: () => { const a = st().active, n = Math.floor((Date.now() - a.until) / 1000); a.phase = 'set'; if (n < 1) { save(); return player(); } logSet(n); },
-  more: () => { const a = st().active; a.until += 15000; a.dur += 15; save(); tickRest(a); }, skip: () => { st().active.phase = 'set'; save(); player(); },
-  undo: () => { const a = st().active, l = a.log.pop(); a.phase = 'set'; a.value = l?.n; save(); player(); },
-  tune: b => { const a = st().active, it = a.items[curStep(a).i]; it.id = b.dataset.id; it.target = L.target(it.id, st().sessions); delete a.value; save(); player(); },
-  end: () => confirmBox('Finish here?', 'The sets you’ve done will be saved.', 'Finish', finish),
   add: () => editor(), edit: b => editor(+b.dataset.id), older: () => { shown += 20; render(false); },
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)),
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
   wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. This can’t be undone.', 'Erase', () => { S.reset(); plan = pick = null; location.hash = '#today'; render(); }),
 });
-function bump(d) { const a = st().active; a.value = Math.max(0, a.value + d); $('#val').textContent = $('#lv').textContent = a.value; save(); }
 
 /* ---------- routes ---------- */
 function render(top = true) {
-  clearInterval(tickT); ro.disconnect(); document.body.classList.remove('playing');
+  stopPlayer(); ro.disconnect(); document.body.classList.remove('playing');
   const h = location.hash.slice(1) || 'today'; let sec = h.split('-')[0];
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) move(h.slice(5));
   else if (sec === 'moves') moves(h.slice(6));
   else if (h === 'workout') player();
+  else if (h === 'timer') { timer(); sec = 'today'; }
   else if (h === 'progress') progress();
   else if (h === 'settings') settings();
   else { sec = 'today'; today(); }
@@ -267,6 +179,7 @@ function render(top = true) {
   animate();
 }
 app.render = render; app.changed = () => { plan = pick = null; };
+wakeUp();
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') render(); });
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
