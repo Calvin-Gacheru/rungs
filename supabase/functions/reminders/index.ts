@@ -1,6 +1,6 @@
 // Phone reminders. Two callers: the database schedule (secret token), and a signed-in person turning them on or testing them.
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
-import { train, habits, wallTime } from './lib.js';
+import { train, habits, habit, wallTime } from './lib.js';
 import { newKeys, push } from './push.js';
 
 const SITE = 'https://calvin-gacheru.github.io/rungs/';
@@ -36,9 +36,9 @@ Deno.serve(async req => {
       try {
         const [w, p] = await Promise.all([db.from('workouts').select('data').eq('user_id', u.user_id).eq('gone', false).order('id', { ascending: false }).limit(60), db.from('profiles').select('data').eq('user_id', u.user_id).maybeSingle()]);
         if (w.error || p.error) throw w.error ?? p.error;
-        const sessions = w.data.filter(r => r.data?.start).map(r => ({ start: wallTime(r.data.start, u.tz) })), msg = (u.kind === 'train' ? train : habits)(p.data?.data, sessions, wallTime(Date.now(), u.tz));
+        const sessions = w.data.filter(r => r.data?.start).map(r => ({ start: wallTime(r.data.start, u.tz) })), now = wallTime(Date.now(), u.tz), msg = u.kind === 'habit' ? habit(p.data?.data, sessions, now, u.ids) : (u.kind === 'train' ? train : habits)(p.data?.data, sessions, now);
         // Marked first: a missed reminder is better than a repeated one.
-        const mark = await db.from('reminders').update({ [`${u.kind}_on`]: u.local_day }).eq('user_id', u.user_id); if (mark.error) throw mark.error;
+        const mark = await db.from('reminders').update(u.kind === 'habit' ? { habit_upto: new Date().toISOString() } : { [`${u.kind}_on`]: u.local_day }).eq('user_id', u.user_id); if (mark.error) throw mark.error;
         if (msg) sent += await tell(u.user_id, msg);
       } catch (e) { console.error('reminder failed', u.user_id, String(e)); }
     }

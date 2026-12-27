@@ -3,6 +3,7 @@ import * as H from './habits.js';
 import { dayKey } from './logic.js';
 import { allClosed } from './party.js';
 import { section, milestone, canBreak } from './free.js';
+import * as phone from './phone.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, chips, options, sheet, toast, save, act, app } from './ui.js';
 
 const ART = {
@@ -16,6 +17,8 @@ const art = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const now = () => dayKey(Date.now()), trained = () => H.trainedDays(st().sessions), find = id => st().habits.find(h => h.id === +id);
 const R = 54, C = 2 * Math.PI * R;
 let shownDay = '', month = 0;
+const clock = t => new Date(`2026-01-01T${t}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const TIMES = [['', 'Off'], ...Array.from({ length: 96 }, (_, i) => `${String(i >> 2).padStart(2, '0')}:${String(i % 4 * 15).padStart(2, '0')}`).map(t => [t, clock(t)])];
 
 function words(h, k, tr) {
   const n = H.count(h, k, tr), s = H.stats(h, k, tr);
@@ -62,7 +65,7 @@ function put(h, k, n) {
 function detail(id) {
   const h = find(id); if (!h) return; const tr = trained(), k = now(), s = H.stats(h, k, tr), n = H.count(h, k, tr), M = new Date(); M.setDate(1); M.setMonth(M.getMonth() + month);
   const y = M.getFullYear(), m = M.getMonth(), lead = (new Date(y, m, 1).getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate();
-  sheet(h.name, `<p class="soft">${h.goal > 1 ? `${h.goal} times a day, ` : ''}${h.per === 7 ? (h.goal > 1 ? 'every day' : 'Every day') : `${plural(h.per, 'day')} a week`}${h.auto ? '. Workouts you save in Rungs tick it for you' : ''}.</p>
+  sheet(h.name, `<p class="soft">${h.goal > 1 ? `${h.goal} times a day, ` : ''}${h.per === 7 ? (h.goal > 1 ? 'every day' : 'Every day') : `${plural(h.per, 'day')} a week`}${h.auto ? '. Workouts you save in Rungs tick it for you' : ''}${h.rem ? `. Reminder at ${clock(h.rem)}` : ''}.</p>
     <dl class="tiles three"><div><dt>In a row</dt><dd>${s.streak}</dd><dd class="soft small">${s.unit}${s.streak === 1 ? '' : 's'}</dd></div><div><dt>Best run</dt><dd>${s.best}</dd><dd class="soft small">${s.unit}${s.best === 1 ? '' : 's'}</dd></div><div><dt>Done</dt><dd>${s.total}</dd><dd class="soft small">${s.total === 1 ? 'day' : 'days'} in all</dd></div></dl>
     ${h.goal > 1 ? `<div class="set" style="border:0"><h3>Today</h3><div class="stepper"><button class="icon" id="hless" aria-label="One less" ${n ? '' : 'disabled'}>${icon('minus')}</button><span aria-live="polite">${n} of ${h.goal}</span><button class="icon" id="hmore" aria-label="One more" ${n < 99 ? '' : 'disabled'}>${icon('plus')}</button></div></div>` : ''}
     <div class="head" style="margin-top:14px"><h3>${M.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3><div class="stepper"><button class="icon" id="hprev" aria-label="Month before">${icon('left')}</button><button class="icon" id="hnext" aria-label="Month after" ${month >= 0 ? 'disabled' : ''}>${icon('right')}</button></div></div>
@@ -88,11 +91,15 @@ function form(old) {
     <fieldset><legend>Picture</legend><div class="chips pics">${H.ICONS.map(k => `<label><input type="radio" name="icon" value="${k}" aria-label="${WORDS[k]}" ${k === h.icon ? 'checked' : ''}><span>${art(k)}</span></label>`).join('')}</div></fieldset>
     <div class="row two-in"><label class="f">Times a day<select name="goal">${options(Array.from({ length: 20 }, (_, i) => [i + 1, i ? `${i + 1} times` : 'Once']), h.goal)}</select></label>
     <label class="f">How often<select name="per">${options([[7, 'Every day'], ...[6, 5, 4, 3, 2, 1].map(n => [n, `${plural(n, 'day')} a week`])], h.per)}</select></label></div>
+    <label class="f">Remind me at<select name="rem">${options(TIMES, h.rem || '')}</select></label>
     <label class="check"><input type="checkbox" name="auto" ${h.auto ? 'checked' : ''}> Tick it when I finish a workout</label><div class="row"><button class="btn solid">${old ? 'Save' : 'Add habit'}</button></div></form>`);
   $('#hf').onsubmit = e => {
     e.preventDefault(); const f = e.target, name = f.elements.name.value.trim(); if (!name) return f.elements.name.focus();
     const x = { ...H.retarget(old || { id: Date.now(), goal: 1, log: {}, at: {} }, +f.elements.goal.value, now()), name, icon: f.elements.icon.value, per: +f.elements.per.value }; if (f.elements.auto.checked) x.auto = 'workout'; else delete x.auto;
-    st().habits = old ? st().habits.map(o => (o.id === old.id ? x : o)) : [...st().habits, x]; save(); dlg.close(); app.render(false); toast(old ? 'Habit saved' : `${name} added`);
+    const rem = f.elements.rem.value; if (rem) x.rem = rem; else delete x.rem;
+    st().habits = old ? st().habits.map(o => (o.id === old.id ? x : o)) : [...st().habits, x]; save(); dlg.close(); app.render(false);
+    const said = old ? 'Habit saved' : `${name} added`; toast(said);
+    if (rem && rem !== old?.rem) phone.current().catch(() => null).then(on => { if (!on) toast(`${said}. Reminders are off on this phone`, 'Turn on', () => act.bell()); });
   };
 }
 Object.assign(act, {

@@ -7,7 +7,7 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Six programs** on a real calendar, from a 30-day foundation to the 12-week Lean 2027. Pause, restart or move a missed day; missing one never resets anything. Reminders come as a calendar file.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **This week, against its goals:** push-ups, pull-ups, squats, abs and conditioning on the Progress page, and by email each evening.
-- **Phone reminders:** a nudge on training days and one for open habits, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.
+- **Phone reminders:** a nudge on training days, one for open habits, and any habit at its own time, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.
 - **Celebrations and photos:** confetti and a shareable card for a new best or a day of closed rings, and monthly progress photos with a before-and-after slider. Photos stay on the phone.
 - **Habits:** a ring for each habit, filled with a tap. Once or several times a day, every day or a few days a week, with streaks and a calendar to fix past days. A saved workout ticks its own habit.
 - **Breaking habits:** a count of days free towards the next milestone, a five-minute urge timer, and slips logged with what set them off, so one never wipes out the rest.

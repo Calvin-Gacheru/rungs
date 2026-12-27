@@ -26,6 +26,6 @@ export async function vapid(endpoint, keys, sub, now = Date.now()) {
 }
 // Returns the push service's status. 404 and 410 mean the phone no longer wants messages.
 export async function push(to, msg, keys, sub) {
-  const r = await fetch(to.endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: await vapid(to.endpoint, keys, sub), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '10800', Urgency: 'normal', ...(msg.tag && { Topic: msg.tag }) }, body: await seal(JSON.stringify(msg), to.p256dh, to.auth) });
+  const r = await fetch(to.endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: await vapid(to.endpoint, keys, sub), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '10800', Urgency: 'high', ...(msg.tag && { Topic: msg.tag }) }, body: await seal(JSON.stringify(msg), to.p256dh, to.auth) });
   if (!r.ok) console.error('push', r.status, new URL(to.endpoint).host, (await r.text()).slice(0, 160)); return r.status;
 }
