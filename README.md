@@ -2,7 +2,7 @@
 
 A home calisthenics app. It gives you a workout for the time and kit you have, times your rest, logs every set, and tells you when you're ready for a harder version.
 
-- **116 exercises** in ladders from easy to hard, each with a shaded, animated figure, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
+- **116 exercises** in ladders from easy to hard, each with a looping clip that shows the working muscles in red, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
 - **46 ready-made workouts** in three versions, plus your own routines. Sets, circuits, Tabata, EMOM and AMRAP, with voice cues and a guided warm-up and cool-down.
 - **Six programs** on a real calendar, from a 30-day foundation to the 12-week Lean 2027. Pause, restart or move a missed day; missing one never resets anything. Reminders come as a calendar file.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
@@ -39,7 +39,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | File in `js/` | What's in it |
 | --- | --- |
 | `exercises.js` | Every exercise: rep range, muscles, kit and instructions |
-| `poses.js`, `figure.js`, `athlete.js` | Joint positions, equipment and the shaded body |
+| `figure.js` | Shows the still or the looping clip for an exercise, from `clips/` |
 | `workouts.js`, `browse.js`, `builder.js` | Ready-made workouts, their screens, routines and the timer |
 | `programs.js`, `plan.js`, `plans.js` | Programs, the calendar rules, and their screens |
 | `logic.js` | Targets, level-ups, the workout generator, and checking saved data |
@@ -52,7 +52,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 
 Files with rules in them (`logic`, `plan`, `stats`, `start`, `timers`, `workouts`) don't touch the page, so `npm test` can check them.
 
-**Add an exercise.** Add an `x(...)` line in `exercises.js`, in ladder order within its group, and a pose with the same id in `poses.js`. The comment at the top of `poses.js` explains the options.
+**Add an exercise.** Add an `x(...)` line in `exercises.js`, in ladder order within its group, then add `clips/<id>.webp` (300 px still) and `clips/<id>.mp4` (480 px loop). `tools/athlete` draws them. If you change an existing clip, raise `CLIPS` in `sw.js`.
 
 **Add a workout.** Add an entry to `WORKOUTS` in `workouts.js`. The tests check that its length is within 15% of its label and that it only uses the kit it lists.
 

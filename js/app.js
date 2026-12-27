@@ -1,4 +1,4 @@
-import { BY_ID, KIT } from './exercises.js';
+import { BY_ID, KIT, EXERCISES } from './exercises.js';
 import * as L from './logic.js';
 import * as S from './store.js';
 import { animate } from './figure.js';
@@ -77,4 +77,8 @@ render();
 if (S.damaged) toast('Your saved data couldn’t be read. A copy was kept, and you can restore a backup in Settings.');
 S.follow(() => { if (location.hash !== '#workout') { app.changed(); render(false); } });
 if (st().sessions.length) navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear workouts to free up space
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Save every clip for training offline, stills first. Skipped when the phone is set to save data.
+  if (!navigator.connection?.saveData) navigator.serviceWorker.ready.then(r => setTimeout(() => r.active?.postMessage({ clips: ['webp', 'mp4'].flatMap(x => EXERCISES.map(e => `clips/${e.id}.${x}`)) }), 4000)).catch(() => {});
+}
