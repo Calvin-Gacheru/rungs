@@ -1,9 +1,9 @@
-import { clean } from './logic.js';
+import { clean, HOME_KIT } from './logic.js';
 const KEY = 'rungs.v1';
 export const DEFAULTS = {
   v: 1, setup: false,
-  settings: { bar: true, sound: true, rest: 90, goal: 3, minutes: 30 },
-  levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank' },
+  settings: { bar: true, kit: HOME_KIT, sound: true, rest: 90, goal: 3, minutes: 30 },
+  levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank', dips: 'bent-dip', back: 'superman-hold' },
   sessions: [], active: null,
 };
 const fresh = () => structuredClone(DEFAULTS);

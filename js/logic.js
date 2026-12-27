@@ -1,11 +1,16 @@
 // Pure rules: no DOM, no storage. Tested in test/logic.test.js.
-import { EXERCISES, BY_ID, isVariant } from './exercises.js';
+import { EXERCISES, BY_ID, GROUPS, KIT, MUSCLES, isVariant } from './exercises.js';
 
 export const FOCUS = { full: 'Full body', push: 'Push', pull: 'Pull', legs: 'Legs', abs: 'Abs' };
+// Which area an exercise belongs to, and every label a saved workout can carry.
+export const AREA = { push: 'push', dips: 'push', pull: 'pull', row: 'pull', back: 'pull', legs: 'legs', abs: 'abs', cardio: 'cardio', mobility: 'mobility' };
+export const AREAS = { ...FOCUS, cardio: 'Conditioning', mobility: 'Mobility', walk: 'Walk' };
+export const HOME_KIT = ['chair', 'table', 'wall', 'door', 'towel', 'blocks']; // assumed until someone says otherwise
 const WORK = 40; // seconds a set takes, on average
 
-export const usable = (e, s) => s.bar || !e.bar;
-export const pullGroup = s => (s.bar ? 'pull' : 'row');
+export const missing = (e, s) => e.kit.filter(k => (k === 'bar' ? !s.bar : !(s.kit || HOME_KIT).includes(k)));
+export const usable = (e, s) => !missing(e, s).length;
+export const pullGroup = s => (s.bar ? 'pull' : ladder('row', s).length ? 'row' : 'back');
 export const activeGroups = s => ['push', pullGroup(s), 'legs', 'abs'];
 export const ladder = (group, s) => EXERCISES.filter(e => e.group === group && !isVariant(e) && usable(e, s));
 export const fullLadder = group => EXERCISES.filter(e => e.group === group && !isVariant(e));
@@ -15,7 +20,16 @@ export function current(group, levels, s) {
   const all = fullLadder(group), ok = ladder(group, s);
   let i = Math.max(0, all.findIndex(e => e.id === levels[group]));
   while (i > 0 && !ok.includes(all[i])) i--;
-  return ok.includes(all[i]) ? all[i] : ok[0];
+  return ok.includes(all[i]) ? all[i] : ok[0] || null;
+}
+// Exercises screen search: every word must appear in the name, muscles, group or kit.
+export function search({ q = '', muscle, kit, level }, s) {
+  const words = q.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(' ').filter(Boolean);
+  return EXERCISES.filter(e => {
+    const text = [e.name, GROUPS[e.group].name, ...[...e.main, ...e.help].map(m => MUSCLES[m]), ...e.kit.map(k => KIT[k])].join(' ').toLowerCase().replace(/-/g, ' ');
+    return words.every(w => text.includes(w) || text.replace(/ /g, '').includes(w)) && (!muscle || e.main.includes(muscle) || e.help.includes(muscle))
+      && (!kit || (kit === 'none' ? !e.kit.length : kit === 'mine' ? !s || usable(e, s) : e.kit.includes(kit))) && (!level || e.level === +level);
+  }).sort((a, b) => (muscle ? b.main.includes(muscle) - a.main.includes(muscle) : 0));
 }
 export function neighbour(id, step, s) {
   const e = BY_ID[id], l = ladder(e.group, s), i = l.indexOf(e);
@@ -52,19 +66,19 @@ export function generate({ focus, minutes, levels, settings: s, sessions, seed =
   const P = pullGroup(s);
   const main = g => current(g, levels, s);
   const vars = g => { const v = variants(g, levels, s); return v.map((_, i) => v[(i + seed) % v.length]); };
-  const easier = g => neighbour(main(g).id, -1, s);
+  const easier = g => main(g) && neighbour(main(g).id, -1, s);
   const mix = (...lists) => { const out = []; for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]); return out; };
   const more = g => [...vars(g), easier(g)].filter(Boolean);
   const pool = {
     full: [main('push'), main(P), main('legs'), main('abs'), ...mix(more('legs'), more('push'), more('abs'), more(P))],
-    push: [main('push'), ...mix(more('push'), [main('abs')])],
+    push: [main('push'), ...mix(more('push'), [main('abs')], [main('dips')])],
     pull: [main(P), ...mix(more(P), [main('abs')], vars('abs'))],
     legs: [main('legs'), ...mix(more('legs'), [main('abs')])],
     abs: [main('abs'), ...more('abs')],
   }[focus];
-  let list = [...new Set(pool)];
+  let list = [...new Set(pool)].filter(Boolean);
   // Low rungs unlock few variations, so a long session tops up with abs and legs work.
-  if (list.length < total / 4) list = [...new Set([...list, ...vars('abs'), main('legs'), ...vars('legs')])];
+  if (list.length < total / 4) list = [...new Set([...list, ...vars('abs'), main('legs'), ...vars('legs')])].filter(Boolean);
   const n = Math.max(2, Math.min(list.length, Math.round(total / per)));
   const sets = Math.max(2, Math.min(4, Math.floor(total / n)));
   return { focus, minutes, rest, items: pairUp(list.slice(0, n)).map(e => ({ id: e.id, sets, target: target(e.id, sessions) })) };
@@ -73,7 +87,7 @@ export function generate({ focus, minutes, levels, settings: s, sessions, seed =
 function pairUp(list) {
   const left = [...list], out = [];
   while (left.length) {
-    const a = left.shift(), j = left.findIndex(e => e.group !== a.group);
+    const a = left.shift(), j = left.findIndex(e => AREA[e.group] !== AREA[a.group]);
     out.push(a); if (left.length) out.push(left.splice(Math.max(0, j), 1)[0]);
   }
   return out;
@@ -105,7 +119,7 @@ export function weekStreak(sessions, goal, now) {
 export function suggest(sessions, s) {
   if (s.goal <= 3) return 'full';
   const seen = { push: 0, pull: 0, legs: 0 };
-  for (const x of sessions) for (const e of x.ex) { const g = BY_ID[e.id]?.group; const k = g === 'row' ? 'pull' : g; if (k in seen) seen[k] = Math.max(seen[k], x.start); }
+  for (const x of sessions) for (const e of x.ex) { const k = AREA[BY_ID[e.id]?.group]; if (k in seen) seen[k] = Math.max(seen[k], x.start); }
   return Object.keys(seen).sort((a, b) => seen[a] - seen[b])[0];
 }
 export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.filter(e => e.id === id).flatMap(e => e.sets)));
@@ -118,10 +132,11 @@ export function clean(raw, defaults) {
   for (const g in levels) { const e = BY_ID[raw.levels?.[g]]; if (e && e.group === g && !isVariant(e)) levels[g] = e.id; }
   const sessions = raw.sessions.filter(x => x && Number.isFinite(x.start) && Array.isArray(x.ex)).map((x, i) => ({
     id: Number.isFinite(x.id) ? x.id : x.start + i, start: x.start, end: num(x.end, x.start, x.start + DAY, x.start),
-    focus: FOCUS[x.focus] ? x.focus : 'full', note: String(x.note || '').slice(0, 500),
+    focus: AREAS[x.focus] ? x.focus : 'full', note: String(x.note || '').slice(0, 500),
     ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round) })).filter(e => e.sets.length),
   })).filter(x => x.ex.length).sort((a, b) => a.start - b.start);
   return { v: 1, setup: true, levels, sessions, active: null, settings: {
+    kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],
     bar: typeof s.bar === 'boolean' ? s.bar : D.bar, sound: typeof s.sound === 'boolean' ? s.sound : D.sound,
     rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes) } };
 }

@@ -1,84 +1,14 @@
 // Exercise illustrations: a jointed figure posed by its shoulder, hip, hands and feet.
 // Elbows and knees are solved, so limbs keep their length as it moves between two poses.
 import { painter, unit } from './athlete.js';
-const ARM = 20, LEG = 26, FLOOR = 122;
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-function joint(a, b, len, sign) {
+import { POSES, ARM, LEG, FLOOR, mix } from './poses.js';
+function joint(a, b, len, sign, max = 99) {
   let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 0.01;
   if (d > 2 * len) { b = [a[0] + (dx / d) * 2 * len, a[1] + (dy / d) * 2 * len]; dx = b[0] - a[0]; dy = b[1] - a[1]; d = 2 * len; }
-  const h = Math.sqrt(Math.max(0, len * len - (d * d) / 4)) * sign;
+  const h = Math.min(max, Math.sqrt(Math.max(0, len * len - (d * d) / 4))) * sign;
   return [[(a[0] + b[0]) / 2 - (dy / d) * h, (a[1] + b[1]) / 2 + (dx / d) * h], b];
 }
-// Straight body from shoulder to foot.
-const line = (s, foot, hand, o = {}) => ({ s, h: mix(s, foot, o.r || 0.458), hand, foot, eb: 1, kb: 0, ...o });
-const p = (s, h, hand, foot, o = {}) => ({ s, h, hand, foot, ...o });
 
-// Equipment. `ID` is swapped for the figure's own prefix, so gradients never clash between figures.
-const box = (a, b, y) => `<rect class="prop" fill="url(#IDwood)" x="${a}" y="${y}" width="${b - a}" height="${FLOOR + 1 - y}" rx="1"/><path class="grain" d="M${a + 2} ${y + 9}H${b - 2}M${a + 2} ${y + 18}H${b - 2}"/><path class="edge" d="M${a + 1} ${y + 1}H${b - 1}"/>`;
-const wall = (a, w = 8) => `<rect class="prop" fill="url(#IDwall)" x="${a}" y="-10" width="${w}" height="${FLOOR + 11}"/>`;
-const steel = (d, w) => `<path class="steel" stroke-width="${w}" d="${d}"/><path class="shine" stroke-width="${w * .3}" d="${d}"/>`;
-const barEnd = steel('M100 -14V0', 3) + '<circle fill="url(#IDbar)" cx="100" cy="0" r="4"/>';
-const barLong = steel('M52 0H158', 5);
-const table = '<path class="prop" fill="url(#IDwood)" d="M36 62h6V123h-6zM104 62h6V123h-6zM30 56H119V63H30z"/><path class="grain" d="M34 60H76M84 59.5H115M39 70V116M107 70V116"/><path class="edge" d="M31 56.8H118"/>';
-
-const up = line([148, 81], [60, 117], [150, 120]), dn = line([154, 106], [60, 117], [150, 120]);
-const hang = p([100, 40], [100, 84], [100, 0], [84, 114], { head: [7, -12] });
-const top = p([94, 15], [90, 58], [100, 0], [72, 86], { head: [6, -13] });
-const lie = (o = {}) => p([70, 114], [114, 115], [96, 118], [140, 88], o);
-
-const POSES = {
-  'wall-pushup': [line([130, 27], [100, 118], [168, 38]), line([152, 38], [100, 118], [168, 40]), wall(170), 1],
-  'incline-pushup': [line([136, 48], [70, 118], [150, 82]), line([151, 67], [70, 118], [150, 82]), box(138, 186, 84), 1],
-  'knee-pushup': [line([147, 82], [86, 118], [150, 120], { r: .628, foot: [66, 102], kb: -1 }), line([153, 105], [86, 118], [150, 120], { r: .628, foot: [66, 102], kb: -1 }), '', 0],
-  pushup: [up, dn, '', 1],
-  'diamond-pushup': [{ ...up, hand: [140, 120] }, { ...dn, hand: [140, 120] }, '', 1],
-  'decline-pushup': [line([147, 81], [54, 86], [150, 120]), line([149, 105], [54, 86], [150, 120]), box(26, 64, 90), 0],
-  'archer-pushup': [{ ...line([150, 84], [60, 117], [140, 120]), hand2: [178, 120] }, { ...line([152, 106], [60, 117], [140, 120]), hand2: [186, 120] }, '', 1],
-  'one-arm-pushup': [{ ...up, hand2: [116, 86], eb2: 1 }, { ...dn, hand2: [120, 104], eb2: 1 }, '', 0],
-  'wide-pushup': [{ ...up, hand: [164, 120], hand2: [130, 120] }, { ...dn, hand: [170, 120], hand2: [134, 120] }, '', 1],
-  'pike-pushup': [p([129, 90], [92, 66], [150, 120], [70, 115], { eb: 1, kb: 0 }), p([138, 104], [100, 80], [152, 120], [70, 115], { head: [12, 7], eb: 1 }), '', 0],
-  'clap-pushup': [line([148, 70], [60, 117], [152, 108]), dn, '', 0],
-
-  'dead-hang': [hang, { ...hang, h: [101, 84], foot: [87, 114] }, barEnd, 0],
-  'scap-pull': [hang, p([98, 37], [96, 81], [100, 0], [80, 111], { head: [8, -12] }), barEnd, 0],
-  'negative-pullup': [top, hang, barEnd, 0],
-  chinup: [hang, { ...top, s: [92, 16], eb: -1 }, barEnd, 1],
-  pullup: [hang, top, barEnd, 1],
-  'l-pullup': [p([98, 40], [96, 84], [100, 0], [147, 80], { kb: 0, head: [7, -12] }), p([94, 15], [90, 58], [100, 0], [141, 54], { head: [6, -13] }), barEnd, 1],
-  'archer-pullup': [p([106, 38], [106, 82], [84, 0], [98, 114], { hand2: [130, 0], eb2: 1, head: [0, -14] }), p([92, 14], [97, 58], [84, 0], [90, 90], { hand2: [130, 0], eb2: 1, head: [0, -14] }), barLong, 1],
-  'wide-pullup': [p([104, 34], [104, 78], [78, 0], [96, 110], { hand2: [130, 0], eb2: -1, eb: 1, head: [0, -14] }), p([104, 12], [104, 56], [78, 0], [96, 88], { hand2: [130, 0], eb2: -1, eb: 1, head: [0, -14] }), barLong, 1],
-
-  'towel-row': [p([112, 31], [129, 71], [150, 46], [146, 118], {}), p([133, 24], [139, 68], [150, 46], [146, 118], {}), wall(172) + '<path class="towel" d="M150 46L173 50"/>', 0],
-  'bent-row': [p([112, 104], [70, 112], [116, 65], [46, 118], { kb: 1, fr: -1 }), p([112, 84], [72, 102], [116, 65], [46, 118], { kb: 1, fr: -1 }), table, 1],
-  'table-row': [line([110, 104], [18, 118], [116, 65], { eb: -1, fr: -1 }), line([110, 84], [20, 117], [116, 65], { eb: -1, fr: -1 }), table, 1],
-  'raised-row': [line([112, 104], [20, 92], [116, 65], { eb: -1, fr: -1 }), line([111, 84], [20, 92], [116, 65], { eb: -1, fr: -1 }), table + box(6, 28, 96), 1],
-
-  'assisted-squat': [p([104, 24], [101, 68], [140, 46], [100, 118]), p([106, 64], [78, 98], [140, 56], [100, 118]), wall(142), 1],
-  squat: [p([100, 23], [100, 67], [139, 30], [100, 118]), p([106, 64], [79, 99], [145, 62], [100, 118]), '', 1],
-  'split-squat': [p([100, 31], [100, 75], [108, 68], [124, 118], { foot2: [74, 118] }), p([100, 53], [99, 97], [108, 90], [124, 118], { foot2: [66, 117] }), '', 1],
-  'bulgarian-squat': [p([104, 30], [100, 74], [110, 67], [114, 118], { foot2: [58, 92] }), p([102, 52], [92, 95], [108, 88], [114, 118], { foot2: [54, 92] }), box(36, 66, 96), 1],
-  'box-pistol': [p([106, 24], [104, 68], [144, 34], [106, 118], { foot2: [140, 104] }), p([96, 50], [76, 90], [135, 54], [106, 118], { foot2: [126, 100] }), box(48, 86, 97), 1],
-  'shrimp-squat': [p([104, 24], [100, 68], [142, 34], [100, 118], { foot2: [76, 84], hand2: [84, 60] }), p([114, 63], [87, 98], [152, 64], [100, 118], { foot2: [58, 104], hand2: [82, 84] }), '', 1],
-  'pistol-squat': [p([102, 24], [100, 68], [141, 34], [100, 118], { foot2: [140, 102] }), p([109, 65], [84, 101], [148, 66], [100, 118], { foot2: [135, 102] }), '', 1],
-  'reverse-lunge': [p([110, 23], [110, 67], [116, 66], [110, 118], { foot2: [108, 118] }), p([100, 52], [98, 96], [108, 90], [118, 118], { foot2: [62, 117] }), '', 1],
-  'glute-bridge': [p([62, 115], [106, 116], [98, 119], [132, 118], { kb: -1, head: [-14, -2] }), p([62, 115], [103, 98], [98, 119], [132, 118], { kb: -1, head: [-14, -2] }), '', 1],
-  'calf-raise': [p([100, 23], [100, 67], [104, 62], [100, 118]), p([102, 15], [102, 59], [106, 54], [102, 110], { toe: 1 }), '', 0],
-  'wall-sit': [p([70, 48], [70, 92], [86, 82], [96, 118]), p([70, 49], [70, 92], [86, 83], [96, 118]), wall(54), 0],
-  'jump-squat': [p([106, 64], [79, 99], [72, 78], [100, 118], { eb: -1 }), p([104, 10], [102, 54], [120, -22], [100, 105]), '', 0],
-
-  'dead-bug': [lie({ hand: [70, 76], hand2: [74, 76], foot2: [142, 90] }), lie({ hand: [34, 100], hand2: [74, 76], foot: [164, 110], foot2: [142, 90] }), '', 1],
-  plank: [line([146, 97], [51, 117], [167, 117]), line([146, 98], [51, 117], [167, 117]), '', 0],
-  'reverse-crunch': [lie({ foot: [142, 92] }), p([70, 114], [108, 98], [96, 118], [102, 62]), '', 1],
-  'leg-raise': [lie({ foot: [165, 110], kb: 0 }), lie({ foot: [118, 64] }), '', 1],
-  'hollow-hold': [p([73, 104], [114, 115], [38, 88], [163, 100], { kb: 0, head: [-10, -7] }), p([73, 102], [114, 115], [38, 86], [163, 98], { head: [-10, -7] }), '', 0],
-  'hanging-knee-raise': [hang, p([98, 40], [98, 84], [100, 0], [124, 106], { head: [7, -12] }), barEnd, 1],
-  'v-up': [p([70, 114], [114, 115], [31, 112], [165, 112], { kb: 0 }), p([86, 82], [112, 115], [124, 72], [146, 76], { head: [-3, -13] }), '', 1],
-  'hanging-leg-raise': [hang, p([96, 40], [94, 84], [100, 0], [142, 66], { head: [7, -12] }), barEnd, 1],
-  'l-sit': [p([98, 63], [94, 106], [101, 101], [146, 102], { kb: 0 }), p([98, 62], [94, 105], [101, 101], [146, 100]), box(92, 112, 103), 0],
-  'side-plank': [line([140, 96], [48, 117], [122, 118], { hand2: [142, 57], eb: -1 }), line([140, 95], [48, 117], [122, 118], { hand2: [142, 56], eb: -1 }), '', 0],
-  'bicycle-crunch': [p([76, 101], [114, 114], [60, 88], [138, 88], { head: [-10, -8], foot2: [164, 104], eb: 1 }), p([76, 101], [114, 114], [60, 88], [164, 104], { head: [-10, -8], foot2: [138, 88], eb: 1 }), '', 0],
-  'mountain-climber': [{ ...up, kb: -1, foot: [60, 117], foot2: [108, 112] }, { ...up, foot: [108, 112], foot2: [60, 117] }, '', 0],
-};
 export const hasPose = id => id in POSES;
 export const still = id => POSES[id][3];
 
@@ -92,7 +22,8 @@ function ends(o, sg, props) {
   const foot = q => {
     const [knee, an] = joint(o.h, q, LEG, sg.kb), u = unit(knee, an), n = [u[1] * sg.fr, -u[0] * sg.fr], top = under(an), near = top - an[1] < 8;
     const tip = [.62 * -Math.sign(u[0] || -sg.fr), .78], ahead = (an[0] - o.h[0]) * sg.fr > 0;
-    if (o.toe) return { q: [an[0], top - 10.2], a: angle([.62 * sg.fr, .78]) };
+    if (o.point && near) return { q: an, a: angle(u) };
+    if (o.toe && top - an[1] < 16) return { q: [an[0], top - 10.2], a: angle([.62 * sg.fr, .78]) };
     if (near && u[1] > .3 && (ahead || (u[1] > .6 && Math.abs(u[0]) < .45))) return { q: [an[0], top - 4.6], a: angle([Math.sign(n[0]), 0]) };
     if (near && n[1] > .3) return { q: [an[0], top - 10.2], a: angle(tip) };
     if (near) return { q: an, a: angle(n) };
@@ -109,38 +40,70 @@ function ends(o, sg, props) {
 const solved = {};
 function setup(id) {
   if (solved[id]) return solved[id];
-  const [A, B, prop] = POSES[id];
+  const [A, B, prop, , M] = POSES[id], keys = M ? [A, M, B] : [A, B], pick = k => keys.find(o => o[k] !== undefined)?.[k];
   // Elbows point toward the feet by default; knees point the way the body faces.
   const eb = B.eb ?? A.eb ?? -1, sg = { eb, eb2: A.eb2 ?? eb, kb: A.kb ?? -1, fr: A.fr ?? 1 };
-  const full = (o, z) => { const r = { ...z, ...o }; r.head = o.head || z.head; r.hand2 ||= [r.hand[0] + 3, r.hand[1]]; r.foot2 ||= [r.foot[0] + 4, r.foot[1]]; return r; };
-  const a = full(A, { head: B.head, hand2: B.hand2, foot2: B.foot2 }), b = full(B, { head: A.head, hand2: A.hand2, foot2: A.foot2 });
-  return solved[id] = { a, b, sg, ea: ends(a, sg, prop), eb: ends(b, sg, prop), grip: /steel|towel/.test(prop) || prop.startsWith(table) };
+  const all = keys.map(o => { const r = { bow: 0, ...o }; r.head ??= pick('head'); r.point ??= pick('point'); r.hand2 ??= pick('hand2') || [r.hand[0] + 3, r.hand[1]]; r.foot2 ??= pick('foot2') || [r.foot[0] + 4, r.foot[1]]; return r; });
+  return solved[id] = { keys: all, sg, ends: A.view ? null : all.map(o => ends(o, sg, prop)), grip: /steel|towel" d="M1[05]/.test(prop) || prop.includes('M30 56') || !!A.fist, arc: A.arc, link: A.link, view: A.view };
 }
-function body(id, t, uid) {
-  const { a, b, sg, ea, eb, grip } = setup(id), P = painter(uid), v = k => mix(a[k], b[k], t);
-  const s = v('s'), h = v('h'), hd = mix(headAt(a), headAt(b), t), far = q => [q[0] + 1.5, q[1] - .6];
-  const [e1, w1] = joint(s, v('hand'), ARM, sg.eb), [e2, w2] = joint(far(s), v('hand2'), ARM, sg.eb2);
-  const [k1, f1] = joint(h, mix(ea.f1.q, eb.f1.q, t), LEG, sg.kb), [k2, f2] = joint(far(h), mix(ea.f2.q, eb.f2.q, t), LEG, sg.kb);
-  const toe = k => turn(ea[k].a, eb[k].a, t), palm = k => turn(ea[k], eb[k], t);
+// The two poses either side of moment t, and how far between them.
+const span = (keys, t) => { const n = keys.length - 1, i = Math.min(n - 1, Math.floor(t * n)); return [i, t * n - i]; };
+function swing(s, a, b, t, way) { // move a hand round the shoulder
+  const u = [a[0] - s[0], a[1] - s[1]], v = [b[0] - s[0], b[1] - s[1]]; let d = angle(v) - angle(u);
+  if (way < 0 && d > 0) d -= 2 * Math.PI; if (way > 0 && d < 0) d += 2 * Math.PI;
+  const r = Math.hypot(...u) * (1 - t) + Math.hypot(...v) * t, g = angle(u) + d * t; return [s[0] + Math.cos(g) * r, s[1] + Math.sin(g) * r];
+}
+// Seen from the front, or from above for exercises done face down.
+function facing(id, t, uid) {
+  const { keys, arc, view } = setup(id), [i, w] = span(keys, t), a = keys[i], b = keys[i + 1], P = painter(uid), v = k => mix(a[k], b[k], w);
+  const s = v('s'), h = v('h'), [ux, uy] = unit(h, s), at = (o, k) => [o[0] - uy * k, o[1] + ux * k], up = view === 'top';
+  const sides = [-1, 1].map(k => {
+    const sh = at(s, k * 9.5), hp = at(h, k * 4.6), hk = k < 0 ? 'hand' : 'hand2', fk = k < 0 ? 'foot' : 'foot2';
+    const to = arc ? swing(sh, a[hk], b[hk], w, -k) : v(hk);
+    const down = (to[0] - sh[0]) * ux + (to[1] - sh[1]) * uy < 0; // elbows point outwards whether the arm is up or down
+    const [el, wr] = joint(sh, to, ARM, down ? -k : k, 13), [kn, an] = joint(hp, v(fk), LEG, -k, 9);
+    return { k, sh, hp, el, wr, kn, an };
+  });
+  const blot = (x, y, rx, ry, o) => `<ellipse fill="url(#${uid}shadow)" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry}" opacity="${o.toFixed(2)}"/>`;
+  let out = up ? blot(s[0] - 40, s[1] + 4, 92, 20, .7) : blot((sides[0].an[0] + sides[1].an[0]) / 2, 125, Math.abs(sides[1].an[0] - sides[0].an[0]) / 2 + 24, 5, .7 / (1 + Math.max(0, FLOOR - 6 - Math.max(sides[0].an[1], sides[1].an[1])) / 12));
+  // The foot further back is drawn first.
+  for (const q of [...sides].sort((m, n) => m.an[1] - n.an[1])) out += P.leg(q.hp, q.kn, q.an, q.k) + (up ? P.sole(q.an, unit(q.kn, q.an)) : P.toes(q.an, q.k)) + P.shorts(q.hp, q.kn, q.k);
+  out += P.neck(s, h, [s[0] + ux * 12, s[1] + uy * 12], 0) + P.chest(h, s) + P.face([s[0] + ux * 16, s[1] + uy * 16], [ux, uy], up);
+  for (const q of sides) out += P.arm(q.sh, q.el, q.wr, q.k) + P.hand(q.wr, unit(q.el, q.wr), q.k, false) + P.sleeve(q.sh, q.el, q.k);
+  return out;
+}
+export function body(id, t, uid) {
+  if (setup(id).view) return facing(id, t, uid);
+  const { keys, sg, ends: E, grip, arc, link } = setup(id), [i, w] = span(keys, t), a = keys[i], b = keys[i + 1], ea = E[i], eb = E[i + 1], P = painter(uid), v = k => mix(a[k], b[k], w);
+  const s = v('s'), h = v('h'), hd = mix(headAt(a), headAt(b), w), far = q => [q[0] + 1.5, q[1] - .6], bow = a.bow + (b.bow - a.bow) * w;
+  const reach = k => (arc ? swing(s, a[k], b[k], w, arc) : v(k));
+  const [e1, w1] = joint(s, reach('hand'), ARM, sg.eb), [e2, w2] = joint(far(s), reach('hand2'), ARM, sg.eb2);
+  const [k1, f1] = joint(h, mix(ea.f1.q, eb.f1.q, w), LEG, sg.kb), [k2, f2] = joint(far(h), mix(ea.f2.q, eb.f2.q, w), LEG, sg.kb);
+  // Knees and elbows rest on the floor; they never pass through it.
+  for (const q of [k1, k2]) q[1] = Math.min(q[1], 118); for (const q of [e1, e2]) q[1] = Math.min(q[1], 120);
+  const toe = k => turn(ea[k].a, eb[k].a, w), palm = (k, el, wr) => (arc ? unit(el, wr) : turn(ea[k], eb[k], w));
+  const band = link === 'band' ? `<path class="band" d="M100 2L${k1[0].toFixed(1)} ${(k1[1] + 3).toFixed(1)}"/>` : '';
+  const ropeY = 190 * t - 40, rope = link === 'rope' ? `<path class="rope" opacity="${Math.abs(2 * t - 1).toFixed(2)}" d="M${w1[0].toFixed(1)} ${w1[1].toFixed(1)}C${(w1[0] + 44).toFixed(1)} ${ropeY.toFixed(1)} ${(w1[0] - 66).toFixed(1)} ${ropeY.toFixed(1)} ${w2[0].toFixed(1)} ${w2[1].toFixed(1)}"/>` : '';
   // Shadow: wide and soft under the body, tight and dark wherever something touches the floor.
   const xs = [s[0], h[0], hd[0], k1[0], f1[0]], x0 = Math.min(...xs) - 9, x1 = Math.max(...xs) + 9, up = Math.max(0, FLOOR - Math.max(f1[1], f2[1], h[1], w1[1]) - 6);
   const blot = (x, y, rx, ry, o) => `<ellipse fill="url(#${uid}shadow)" cx="${x.toFixed(1)}" cy="${y}" rx="${rx.toFixed(1)}" ry="${ry}" opacity="${o.toFixed(2)}"/>`;
   const touch = [f2, f1, w2, w1].map(q => { const g = FLOOR - q[1]; return g < 14 ? blot(q[0] + 1, 124, 11, 2.4, 1 - Math.max(0, g) / 16) : ''; }).join('');
   return blot((x0 + x1) / 2 - 3, 125, (x1 - x0) / 2 + 6, 5, .75 / (1 + up / 14)) + touch
-    + P.arm(far(s), e2, w2, sg.eb2, 1) + P.hand(w2, palm('p2'), sg.fr, grip, 1) + P.sleeve(far(s), e2, sg.eb2, 1)
+    + P.arm(far(s), e2, w2, sg.eb2, 1) + P.hand(w2, palm('p2', e2, w2), sg.fr, grip, 1) + P.sleeve(far(s), e2, sg.eb2, 1)
     + P.leg(far(h), k2, f2, sg.fr, 1) + P.shoe(f2, toe('f2'), sg.fr, 1) + P.shorts(far(h), k2, sg.fr, 1)
     + P.leg(h, k1, f1, sg.fr) + P.shoe(f1, toe('f1'), sg.fr) + P.shorts(h, k1, sg.fr)
-    + P.neck(s, h, hd, sg.fr) + P.torso(h, s, sg.fr) + P.head(hd, unit(s, hd), sg.fr)
-    + P.arm(s, e1, w1, sg.eb) + P.hand(w1, palm('p1'), sg.fr, grip) + P.sleeve(s, e1, sg.eb);
+    + P.neck(s, h, hd, sg.fr) + P.torso(h, s, sg.fr, bow) + P.head(hd, unit(s, hd), sg.fr)
+    + P.arm(s, e1, w1, sg.eb) + P.hand(w1, palm('p1', e1, w1), sg.fr, grip) + P.sleeve(s, e1, sg.eb) + band + rope;
 }
 // Crop to the movement, so floor exercises aren't lost in empty space.
 function frame(id) {
-  const [A, B, prop] = POSES[id], xs = [], ys = [];
-  for (const o of [A, B]) {
+  const [A, B, prop, , M] = POSES[id], xs = [], ys = [];
+  if (A.view === 'top') return [12, 18, 172, 124];
+  for (const o of [A, B, M].filter(Boolean)) {
     const d = Math.hypot(o.s[0] - o.h[0], o.s[1] - o.h[1]) || 1, hd = o.head || [(o.s[0] - o.h[0]) / d * 14, (o.s[1] - o.h[1]) / d * 14];
     for (const q of [o.s, o.h, o.hand, o.foot, o.hand2, o.foot2, [o.s[0] + hd[0], o.s[1] + hd[1] - 5]]) if (q) { xs.push(q[0]); ys.push(q[1]); }
   }
-  if (prop) { xs.push(...prop.matchAll(/<rect[^>]* x="(\d+)" y="-?\d+" width="(\d+)"/g).flatMap(m => [+m[1], +m[1] + +m[2]])); if (prop === table) { xs.push(30); ys.push(56); } }
+  if (prop) { xs.push(...prop.matchAll(/<rect[^>]* x="(\d+)" y="-?\d+" width="(\d+)"/g).flatMap(m => [+m[1], +m[1] + +m[2]])); if (prop.includes('M30 56')) { xs.push(30); ys.push(56); } }
   let x0 = Math.min(...xs) - 12, x1 = Math.max(...xs) + 12;
   const y0 = Math.min(...ys) - 12, h = 128 - y0, w = Math.max(x1 - x0, h * 1.25, 130), mid = (x0 + x1) / 2;
   return [mid - w / 2, y0, w, h].map(n => Math.round(n));
@@ -163,9 +126,10 @@ function gym(u, mid) {
 }
 let made = 0;
 export function figure(id, { move = false, label = '' } = {}) {
+  const top = POSES[id][0].view === 'top';
   const a = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"', u = `f${made++}`;
   const [x, y, w, h] = frame(id);
-  return `<svg class="fig${move ? ' scene' : ''}" viewBox="${x} ${y} ${w} ${h}" ${a}${move ? ` data-move="${id}" data-u="${u}"` : ''}>${defs(u)}${move ? gym(u, x + w / 2) : `<path class="ground" d="M${x + 3} 124H${x + w - 3}"/>`}${POSES[id][2].replaceAll('#ID', '#' + u)}<g>${body(id, still(id), u)}</g></svg>`;
+  return `<svg class="fig${move && !top ? ' scene' : ''}" viewBox="${x} ${y} ${w} ${h}" ${a}${move ? ` data-move="${id}" data-u="${u}"` : ''}>${defs(u)}${top ? '' : move ? gym(u, x + w / 2) : `<path class="ground" d="M${x + 3} 124H${x + w - 3}"/>`}${POSES[id][2].replaceAll('#ID', '#' + u)}<g>${body(id, still(id), u)}</g></svg>`;
 }
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: true };
 let running = false;
@@ -175,9 +139,11 @@ export function animate() {
   const tick = now => {
     const figs = document.querySelectorAll('.fig[data-move]');
     if (!figs.length || calm.matches) { running = false; return; }
-    const c = (now % 3200) / 3200; // ease out and back, with a short pause at each end
-    const raw = c < .5 ? c * 2 : 2 - c * 2, k = Math.min(1, Math.max(0, (raw - .12) / .76)), t = k * k * (3 - 2 * k);
-    for (const f of figs) f.lastElementChild.innerHTML = body(f.dataset.move, t, f.dataset.u);
+    for (const f of figs) {
+      const ms = POSES[f.dataset.move][0].fast || 3200, c = (now % ms) / ms; // ease out and back, with a short pause at each end
+      const raw = c < .5 ? c * 2 : 2 - c * 2, k = Math.min(1, Math.max(0, (raw - .12) / .76)), t = k * k * (3 - 2 * k);
+      f.lastElementChild.innerHTML = body(f.dataset.move, t, f.dataset.u);
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

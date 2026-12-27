@@ -1,32 +1,9 @@
-import { EXERCISES, BY_ID, GROUPS, WARMUP, PLACEMENT, isVariant } from './exercises.js';
+import { EXERCISES, BY_ID, GROUPS, KIT, WARMUP, PLACEMENT } from './exercises.js';
 import * as L from './logic.js';
 import * as S from './store.js';
 import { figure, animate } from './figure.js';
-
-const $ = (q, r = document) => r.querySelector(q);
-const main = $('#main'), dlg = $('#dlg');
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const st = () => S.state, cfg = () => S.state.settings;
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const unit = e => (e.hold ? 'seconds' : 'reps') + (e.side ? ' each side' : '');
-const range = e => `${e.lo} to ${e.hi} ${unit(e)}`;
-const niceDay = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
-const I = {
-  today: '<path d="M4 12h2M18 12h2M7 7v10M17 7v10M7 12h10"/>', moves: '<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>',
-  progress: '<path d="M4 19h16M6 15l4-5 3 3 5-7"/>', settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  swap: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
-};
-const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-const LINES = '<svg class="lines" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M520 -10V410"/><circle cx="520" cy="200" r="120"/><path d="M-10 60H810M-10 350H810"/></svg>';
-
-let toastT;
-function toast(msg, act, fn) {
-  const t = $('#toast');
-  t.innerHTML = `<span>${esc(msg)}</span>${act ? `<button class="link">${esc(act)}</button>` : ''}`;
-  if (act) $('button', t).onclick = () => { t.classList.remove('on'); fn(); };
-  t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), act ? 7000 : 3500);
-}
-function save() { S.save(); if (S.saveFailed) toast('This browser is blocking saved data, so this won’t be kept.'); }
+import { moves, move } from './library.js';
+import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
 
 /* ---------- today ---------- */
 let plan = null, pick = null, seed = 0;
@@ -35,7 +12,6 @@ function makePlan() {
   pick ??= L.suggest(st().sessions, s);
   plan = L.generate({ focus: pick, minutes: s.minutes, levels: st().levels, settings: s, sessions: st().sessions, seed: st().sessions.length + seed });
 }
-const chips = (name, opts, val) => opts.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(val) ? 'checked' : ''}><span>${t}</span></label>`).join('');
 
 function today() {
   if (!st().setup) return setup();
@@ -76,7 +52,7 @@ function swapItem(i) {
 
 /* ---------- first run / placement ---------- */
 function setup() {
-  const s = cfg(), g = L.activeGroups(s);
+  const s = cfg(), g = L.activeGroups(s).filter(k => PLACEMENT[k]);
   main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">Answer from your last honest try. You can move up or down at any time.</p></div>${figure('pushup', { move: true })}</div></section>
   <form class="wrap" id="place"><section class="sec" style="display:grid;gap:26px">
     <fieldset><legend>Do you have a pull-up bar?</legend><div class="chips">${chips('bar', [[1, 'Yes'], [0, 'No, floor and furniture only']], s.bar ? 1 : 0)}</div></fieldset>
@@ -87,26 +63,6 @@ function setup() {
   const f = $('#place'), read = () => { const d = new FormData(f); for (const k of g) st().levels[k] = PLACEMENT[k].a[+d.get(k)][1]; s.goal = +d.get('goal'); s.bar = d.get('bar') === '1'; };
   f.onchange = e => { if (e.target.name === 'bar') { read(); setup(); animate(); $(`input[name=bar]:checked`).focus(); } };
   f.onsubmit = e => { e.preventDefault(); read(); st().setup = true; plan = pick = null; save(); location.hash = '#today'; render(); };
-}
-
-/* ---------- moves ---------- */
-let tab = 'push';
-function moves() {
-  const s = cfg(), lad = L.fullLadder(tab), cur = L.current(tab, st().levels, s), ci = lad.indexOf(cur), vs = EXERCISES.filter(e => e.group === tab && isVariant(e));
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Exercises</h1><nav class="tabs" style="margin-top:18px" aria-label="Movement">${Object.entries(GROUPS).map(([k, g]) => `<a href="#moves-${k}" ${k === tab ? 'aria-current="page"' : ''}>${g.name}</a>`).join('')}</nav>
-    <p class="soft" style="margin-top:14px">${GROUPS[tab].muscles}. The hardest version is at the top.${tab === 'row' ? ' These replace pull-ups when you have no bar.' : ''}</p></section>
-    <ol class="ladder" reversed>${[...lad].reverse().map(e => { const i = lad.indexOf(e); return `<li class="${i === ci ? 'now' : i > ci ? 'above' : ''}"><a href="#move-${e.id}">${figure(e.id)}<div>${i === ci ? '<span class="here">You are here</span>' : ''}<h3>${e.name}</h3><p class="soft small">${range(e)}${L.usable(e, s) ? '' : ' · needs a bar'}</p></div></a></li>`; }).join('')}</ol>
-    ${vs.length ? `<section class="sec"><h2>Variations</h2><div class="cards">${vs.map(e => `<a href="#move-${e.id}">${figure(e.id)}<h3 style="margin-top:8px">${e.name}</h3><p class="soft small">${range(e)}</p></a>`).join('')}</div></section>` : ''}</div>`;
-}
-function move(id) {
-  const e = BY_ID[id]; tab = e.group;
-  const s = cfg(), v = isVariant(e), here = L.current(e.group, st().levels, s) === e, b = L.best(id, st().sessions), lad = L.fullLadder(e.group), i = lad.indexOf(e);
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><a class="link" style="display:inline-block" href="#moves-${e.group}">All ${GROUPS[e.group].name.toLowerCase()}</a><h1>${e.name}</h1>
-    <p style="margin:10px 0 0">${v ? 'Variation' : `Rung ${i + 1} of ${lad.length}`} · 3 sets of ${range(e)}</p>
-    <div class="row" style="margin-top:16px">${v ? '' : here ? '<span class="here" style="margin:0;font-size:15px;padding:6px 12px">Your current rung</span>' : L.usable(e, s) ? `<button class="btn go" style="margin:0" data-do="level" data-id="${id}">Make this my rung</button>` : '<span>Needs a pull-up bar</span>'}</div></div>
-    ${figure(id, { move: true, label: `${e.name} from start to finish` })}</div></section>
-  <div class="wrap"><section class="sec two"><div class="prose"><h2>How to do it</h2><p>${e.how}</p></div><div class="prose"><h2>Watch for</h2><p>${e.watch}</p>${b ? `<p><strong>Your best set: ${b} ${unit(e)}</strong></p>` : ''}</div></section>
-  ${v ? '' : `<section class="sec row" style="padding-top:0">${lad[i - 1] ? `<a class="btn" style="text-decoration:none;color:inherit" href="#move-${lad[i - 1].id}">Easier: ${lad[i - 1].name}</a>` : ''}${lad[i + 1] ? `<a class="btn" style="text-decoration:none;color:inherit" href="#move-${lad[i + 1].id}">Harder: ${lad[i + 1].name}</a>` : ''}</section>`}</div>`;
 }
 
 /* ---------- workout player ---------- */
@@ -206,7 +162,7 @@ function progress() {
     <div><h2 style="margin-bottom:8px">Your ladders</h2><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></div></section>
   ${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set per workout</h2><select id="which" aria-label="Exercise">${used.map(e => `<option value="${e.id}" ${e.id === chartId ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div><svg class="chart" id="chart"></svg></section>` : ''}
   <section class="sec" style="padding-top:0"><div class="head"><h2>History</h2><button class="btn" data-do="add">Add a past workout</button></div>
-  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.FOCUS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
+  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
   const w = $('#which'); if (w) { w.onchange = () => { chartId = w.value; draw(); }; ro.disconnect(); ro.observe($('#chart')); }
 }
 const goalText = g => `${g} ${g === 1 ? 'day' : 'days'}`;
@@ -252,37 +208,32 @@ function editor(id) {
   dlg.showModal();
 }
 const toastIn = m => { let p = $('#ed .err'); if (!p) { p = document.createElement('p'); p.className = 'err'; p.setAttribute('role', 'alert'); p.style.color = 'var(--bad)'; $('#ed').append(p); } p.textContent = m; };
-const guess = ex => { const g = new Set(ex.map(e => (BY_ID[e.id].group === 'row' ? 'pull' : BY_ID[e.id].group))); return g.size === 1 ? [...g][0] : 'full'; };
+const guess = ex => { const g = new Set(ex.map(e => L.AREA[BY_ID[e.id].group])); return g.size === 1 ? [...g][0] : 'full'; };
 
 /* ---------- settings ---------- */
 function settings() {
   const s = cfg();
   main.innerHTML = `<div class="wrap"><section class="sec"><h1>Settings</h1></section><form id="cfg">
     <div class="set"><label for="c-bar"><h3>I have a pull-up bar</h3><span class="soft small">Off swaps pull-ups for table and towel rows</span></label><input class="sw" type="checkbox" role="switch" id="c-bar" ${s.bar ? 'checked' : ''}></div>
+    <div class="set" style="display:block"><fieldset><legend>Other kit I have</legend><div class="chips">${chips('kit', Object.entries(KIT).filter(([k]) => k !== 'bar'), s.kit, 'checkbox')}</div><p class="soft small" style="margin-top:8px">Workouts only use what’s ticked here.</p></fieldset></div>
     <div class="set"><label for="c-goal"><h3>Training days a week</h3><span class="soft small">Up to 3 suggests full body. 4 or more rotates push, pull and legs</span></label><select id="c-goal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === s.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <div class="set"><label for="c-rest"><h3>Rest between sets</h3><span class="soft small">15-minute workouts rest 60 seconds at most</span></label><select id="c-rest">${[...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === s.rest ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></div>
     <div class="set"><label for="c-sound"><h3>Timer sounds</h3></label><input class="sw" type="checkbox" role="switch" id="c-sound" ${s.sound ? 'checked' : ''}></div></form>
     <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, on this device only. Download a backup before you clear your browser or change phones.</p>
       <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
       <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></div>`;
-  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.sound = $('#c-sound').checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; plan = pick = null; save(); };
+  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); s.sound = $('#c-sound').checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; plan = pick = null; save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup.');
     confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { S.replace(c); plan = pick = null; render(); toast('Backup restored'); });
   };
 }
-function confirmBox(title, text, yes, fn) {
-  dlg.innerHTML = `<h2>${esc(title)}</h2><p style="margin:12px 0 20px">${esc(text)}</p><div class="row"><button class="btn solid" id="yes">${esc(yes)}</button><button class="btn" data-do="close">Cancel</button></div>`;
-  dlg.onclick = null; $('#yes').onclick = () => { dlg.close(); fn(); }; dlg.showModal();
-}
-
 /* ---------- actions ---------- */
-const act = {
+Object.assign(act, {
   start: begin, resume: () => { wake(); location.hash = '#workout'; }, leave: () => { location.hash = '#today'; },
   discard: () => confirmBox('Discard this workout?', 'The sets you logged in it will be lost.', 'Discard', () => { st().active = null; save(); render(); }),
-  shuffle: () => { seed++; makePlan(); render(false); }, swap: b => swapItem(+b.dataset.i), close: () => dlg.close(),
-  level: b => { const e = BY_ID[b.dataset.id]; st().levels[e.group] = e.id; plan = null; save(); render(false); toast(`${e.name} is now your rung`); },
+  shuffle: () => { seed++; makePlan(); render(false); }, swap: b => swapItem(+b.dataset.i),
   up: b => { const e = BY_ID[b.dataset.id]; st().levels[e.group] = e.id; plan = null; save(); b.textContent = 'Moved up'; b.disabled = true; },
   warmed: () => { wake(); st().active.phase = 'set'; save(); player(); },
   plus: () => bump(1), less: () => bump(-1), log: () => logSet(st().active.value),
@@ -293,20 +244,19 @@ const act = {
   tune: b => { const a = st().active, it = a.items[curStep(a).i]; it.id = b.dataset.id; it.target = L.target(it.id, st().sessions); delete a.value; save(); player(); },
   end: () => confirmBox('Finish here?', 'The sets you’ve done will be saved.', 'Finish', finish),
   add: () => editor(), edit: b => editor(+b.dataset.id), older: () => { shown += 20; render(false); },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...st(), active: null }, null, 1)], { type: 'application/json' })); a.download = `rungs-backup-${L.dayKey(Date.now())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)),
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
   wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. This can’t be undone.', 'Erase', () => { S.reset(); plan = pick = null; location.hash = '#today'; render(); }),
-};
+});
 function bump(d) { const a = st().active; a.value = Math.max(0, a.value + d); $('#val').textContent = $('#lv').textContent = a.value; save(); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) act[b.dataset.do](b); });
 
 /* ---------- routes ---------- */
 function render(top = true) {
   clearInterval(tickT); ro.disconnect(); document.body.classList.remove('playing');
   const h = location.hash.slice(1) || 'today'; let sec = h.split('-')[0];
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) move(h.slice(5));
-  else if (sec === 'moves') { const g = h.slice(6); if (GROUPS[g]) tab = g; moves(); }
+  else if (sec === 'moves') moves(h.slice(6));
   else if (h === 'workout') player();
   else if (h === 'progress') progress();
   else if (h === 'settings') settings();
@@ -316,6 +266,7 @@ function render(top = true) {
   if (top) scrollTo(0, 0);
   animate();
 }
+app.render = render; app.changed = () => { plan = pick = null; };
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') render(); });
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
