@@ -44,10 +44,15 @@ test('topping out a range moves up a rung, struggling moves down, and mornings c
   assert.equal(w.items[0].id, 'decline-pushup'); assert.equal(press(at('right', 20)), 'archer-pushup'); assert.equal(press(at('right', 15)), 'decline-pushup'); assert.equal(press(at('hard', 6)), 'knee-pushup');
   assert.deepEqual(C.main(me({ sessions: [save(C.morning(me(), mon), mon)] }), mon + 5e7).items, C.main(me(), mon + 5e7).items);
 });
-test('what comes next: morning before noon, then the main workout, and only mornings on Sunday', () => {
-  const at = (d, h) => mon + d * D + h * 36e5, am = d => save(C.morning(me(), at(d, 7)), at(d, 7)), pm = d => save(C.main(me(), at(d, 18)), at(d, 18)), s = (t, ...l) => { const x = C.status(me({ sessions: l }), t); return [x.next, x.other]; };
-  assert.deepEqual(s(at(0, 7)), ['morning', 'main']); assert.deepEqual(s(at(0, 8), am(0)), ['main', null]); assert.deepEqual(s(at(0, 18)), ['main', 'morning']); assert.deepEqual(s(at(0, 20), pm(0)), ['morning', null]); assert.deepEqual(s(at(0, 20), am(0), pm(0)), [null, null]);
-  assert.deepEqual(s(at(6, 18)), ['morning', null]); assert.deepEqual(s(at(6, 18), am(6)), [null, null]);
+test('only the workout for now: morning until noon, then the main one, and Sunday keeps its morning one all day', () => {
+  const at = (d, h) => mon + d * D + h * 36e5, am = d => save(C.morning(me(), at(d, 7)), at(d, 7)), pm = d => save(C.main(me(), at(d, 18)), at(d, 18)), s = (t, ...l) => C.status(me({ sessions: l }), t).next, k = (why, h) => C.status(me({ skips: [{ d: '2026-12-28', why, note: '' }] }), at(0, h));
+  assert.equal(s(at(0, 7)), 'morning'); assert.equal(s(at(0, 8), am(0)), null); assert.equal(s(at(0, 12)), 'morning'); assert.ok(C.status(me(), at(0, 12)).shut); assert.equal(s(at(0, 18), am(0)), 'main'); assert.equal(s(at(0, 20), pm(0)), null);
+  assert.equal(k('busy', 13).next, 'main'); assert.equal(k('ill', 13).next, null); assert.equal(C.status(me({ skips: [{ d: '2026-12-27', why: 'busy' }] }), at(0, 13)).next, 'morning');
+  assert.equal(s(at(6, 18)), 'morning'); assert.equal(s(at(6, 18), am(6)), null);
+});
+test('an excuse takes 200 real words', () => {
+  assert.equal(C.words('no '.repeat(300)), 10); assert.equal(C.words('I’m tired, sir.'), 3); assert.equal(C.words(Array.from({ length: 200 }, (_, i) => `w${i}`).join(' ')), 200); assert.equal(C.words(''), 0);
+  assert.equal(C.cleanSkips('x'), null); assert.deepEqual(C.cleanSkips([{ d: '2026-12-28', why: 'busy', note: 'a', z: 1 }, { d: 'x', why: 'busy' }, { d: '2026-12-28', why: 'toString' }]), [{ d: '2026-12-28', why: 'busy', note: 'a' }]);
 });
 test('two evenings open with hard, low-rep sets and long rests, kept apart from the other sets', () => {
   const w = [1, 5].map(d => C.main(me(), mon + d * D)), ids = w.flatMap(x => x.items.filter(i => i.hard).map(i => i.id));
