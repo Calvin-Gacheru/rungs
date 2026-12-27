@@ -18,7 +18,7 @@ export function setup() {
     <fieldset><legend>What do you have at home?</legend><div class="chips">${chips('kit', Object.entries(KIT), [...s.kit, ...(s.bar ? ['bar'] : [])], 'checkbox')}</div></fieldset>
     <fieldset><legend>Which days can you train?</legend><div class="chips">${chips('d', P.DAYS.map((d, i) => [i, d.slice(0, 3)]), s.days || L.spread(s.goal), 'checkbox')}</div></fieldset>
     <fieldset><legend>Time for a session</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), s.minutes)}</div></fieldset>
-    <fieldset><legend>Your best right now</legend><p class="soft small" style="margin-bottom:10px">Your last honest try. Leave any blank ${first ? 'if you don’t know' : 'to keep the rung you’re on'}.</p><div class="four">${ask('push', 'Push-ups in a row', 'reps')}${ask('pull', 'Pull-ups in a row', 'reps')}${ask('squat', 'Squats in a row', 'reps')}${ask('plank', 'Longest plank', 'seconds')}</div></fieldset>
+    <fieldset><legend>Your best right now</legend><p class="soft small" style="margin-bottom:10px">Your last honest try. Leave any blank ${first ? 'if you don’t know' : 'to keep the rung you’re on'}.</p><div class="asks">${ask('push', 'Push-ups in a row', 'reps')}${ask('pull', 'Pull-ups in a row', 'reps')}${ask('squat', 'Squats in a row', 'reps')}${ask('plank', 'Longest plank', 'seconds')}</div></fieldset>
     <p class="note">${SAFETY}</p>
     <div><p class="err" role="alert" style="color:var(--bad);margin-bottom:10px" hidden>Pick at least one training day.</p><button class="btn solid" style="min-height:56px;font-size:18px">See my program</button>${first ? '' : ' <button type="button" class="btn" style="min-height:56px" data-do="nosetup">Keep what I have</button>'}</div>
   </section></form>`;

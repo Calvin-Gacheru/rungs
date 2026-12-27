@@ -183,6 +183,9 @@ label.f{display:grid;gap:6px;font-weight:700}label.f>*{font-weight:400;width:100
 .trial{display:grid;gap:14px;border-top:2px solid var(--line);padding:18px 0}.trial>div:first-child{max-width:260px}@media(min-width:760px){.trial{grid-template-columns:260px 1fr;align-items:center;gap:32px}}.trial .row{align-items:end;margin-top:8px}.trial input{width:120px}.two-in>label{flex:1}.two-in input{width:100%}
 .trial .fig,.trial svg{width:100%;max-width:220px;height:auto}
 #main:focus{outline:0}
-.four{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px}.four .f{align-content:end}.four input{width:100%}@media(min-width:760px){.four{grid-template-columns:repeat(4,1fr)}}
+.asks{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px}.asks .f{align-content:end}.asks input{width:100%}@media(min-width:760px){.asks{grid-template-columns:repeat(4,1fr)}}
 .log .link,.goals .link{min-width:44px}::placeholder{color:var(--soft);opacity:1}
 .set:has(.sw)>label{min-height:44px;cursor:pointer}
+
+/* daily review */
+.stats.areas{grid-template-columns:repeat(2,1fr);padding-block:20px}.areas small{font-size:.45em}@media(min-width:760px){.stats.areas{grid-template-columns:repeat(5,1fr)}}.num{font-variant-numeric:tabular-nums;text-align:right}.btn:disabled{opacity:.45;cursor:default}

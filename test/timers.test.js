@@ -36,12 +36,16 @@ test('EMOM and AMRAP save reps', () => {
   assert.deepEqual(T.results(e).map(x => x.sets), [[10, 10], [20]]);
   const m = { ...make('amrap', { minutes: 5 }), rounds: 3 }; assert.deepEqual(T.results(m)[0], { id: 'jump-squat', sets: [10, 10, 10], by: 'rep' });
 });
-test('how it felt moves the next target', () => {
+test('how it felt shapes next week’s target', () => {
+  const now = 8 * 864e5; // the week after
   const s = (feel, sets = [8, 8, 8], x = {}) => [{ start: 1, feel, ex: [{ id: 'pushup', sets }], ...x }];
-  assert.equal(L.target('pushup', s('right')), 9); assert.equal(L.target('pushup', s('hard')), 7); assert.equal(L.target('pushup', s('easy')), 11);
-  assert.equal(L.target('pushup', s('hard', [6, 6, 6])), 5);
+  const T = (ss, t = now) => L.target('pushup', ss, t);
+  assert.equal(T(s('right')), 9); assert.equal(T(s('hard')), 8, 'too hard holds'); assert.equal(T(s('easy')), 9, 'too easy offers a rung instead of a jump');
+  assert.equal(T(s('right'), 2), 8, 'no rise inside the week'); assert.equal(T(s('hard', [6, 6, 6])), 6);
+  assert.equal(L.extraSet('pushup', s('right', [12, 12, 12]), now), 1); assert.equal(L.extraSet('pushup', s('hard', [12, 12, 12]), now), 0); assert.equal(L.extraSet('pushup', s('hard', [12, 12, 12, 12]), now), 1);
+  const light = [...s('right'), { start: now, light: true, ex: [{ id: 'pushup', sets: [5, 5] }] }]; assert.equal(T(light, now + 7 * 864e5), 9, 'a lighter week is not a missed week');
   const timed = [...s('right'), { start: 2, ex: [{ id: 'pushup', sets: [40, 40], by: 'sec' }] }, { start: 3, light: true, ex: [{ id: 'pushup', sets: [5, 5] }] }];
-  assert.equal(L.target('pushup', timed), 9); assert.equal(L.best('pushup', timed), 8);
+  assert.equal(T(timed), 9); assert.equal(L.best('pushup', timed), 8);
 });
 test('supersets rest after the pair, single exercises after each set', () => {
   const o = L.order([{ sets: 2, pair: true }, { sets: 2 }, { sets: 2 }], true);

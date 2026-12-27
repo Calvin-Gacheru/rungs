@@ -1,6 +1,6 @@
 // Pure numbers for the Progress screens: no DOM, no storage. Tested in test/stats.test.js.
 import { BY_ID, MUSCLES } from './exercises.js';
-import { AREAS, FEEL, dayKey, weekStart, daysIn, weekStreak, fullLadder } from './logic.js';
+import { KINDS, FEEL, dayKey, weekStart, daysIn, weekStreak, fullLadder } from './logic.js';
 
 const DAY = 864e5, add = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
 export const between = (sessions, from, to) => sessions.filter(x => x.start >= from && x.start < to);
@@ -98,7 +98,7 @@ const cell = v => { let s = String(v ?? ''); if (typeof v !== 'number' && /^[=+\
 export function csv(sessions) {
   const rows = [['Date', 'Workout', 'Type', 'Minutes', 'Exercise', 'Set', 'Amount', 'Unit', 'Felt', 'Note']];
   for (const x of sessions) {
-    const a = [dayKey(x.start), x.name || AREAS[x.focus], AREAS[x.focus], minutes(x)], z = [x.feel ? FEEL[x.feel] : '', x.note];
+    const a = [dayKey(x.start), x.name || KINDS[x.focus], KINDS[x.focus], minutes(x)], z = [x.feel ? FEEL[x.feel] : '', x.note];
     if (!x.ex.length) rows.push([...a, '', '', '', '', ...z]);
     for (const e of x.ex) e.sets.forEach((n, i) => rows.push([...a, BY_ID[e.id].name, i + 1, n, e.by === 'sec' || (BY_ID[e.id].hold && e.by !== 'rep') ? 'seconds' : BY_ID[e.id].side ? 'reps each side' : 'reps', ...z]));
   }

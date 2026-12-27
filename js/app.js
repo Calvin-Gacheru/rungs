@@ -11,6 +11,7 @@ import { setup, SAFETY } from './setup.js';
 import { workouts, workout, routine } from './browse.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { stopCharts } from './charts.js';
+import { review } from './daily.js';
 import { test, stopTest } from './body.js';
 import { canBuzz, canStayAwake } from './sound.js';
 import { $, main, dlg, st, cfg, plural, icon, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
@@ -25,10 +26,10 @@ function settings() {
     <div class="set"><label for="c-goal"><h3>Training days a week</h3><span class="soft small">Up to 3 suggests full body. 4 or more rotates push, pull and legs</span></label><select id="c-goal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === s.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <div class="set"><label for="c-rest"><h3>Rest between sets</h3><span class="soft small">15-minute workouts rest 60 seconds at most</span></label><select id="c-rest">${[...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === s.rest ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></div>
     ${[['voice', 'Voice cues', 'Says the exercise, “halfway”, “rest” and the last three seconds'], ['sound', 'Beeps', 'On an iPhone, turn Silent Mode off to hear them'], ['vibrate', 'Vibration', canBuzz() ? 'Buzzes when a timer ends' : 'This phone or browser doesn’t let websites vibrate'], ['awake', 'Keep the screen on', canStayAwake() ? 'While a workout is open' : 'Not supported by this browser. Set Auto-Lock to Never in your phone’s display settings while you train'], ['guide', 'Offer a warm-up and cool-down', 'Five minutes each. You can always skip them']].map(([k, t, d]) => `<div class="set"><label for="c-${k}"><h3>${t}</h3><span class="soft small">${d}</span></label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`).join('')}</form>
-    <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, on this device only. Download a backup before you clear your browser or change phones.</p>
+    <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, and nowhere else unless you sign in below. Download a backup before you clear your browser or change phones.</p>
       <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><button class="btn" data-do="csv">Export history as CSV</button><input type="file" id="file" accept=".json,application/json" hidden></div>
       <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></div>`;
-  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) s[k] = $(`#c-${k}`).checked; if (s.goal !== +$('#c-goal').value) { s.goal = +$('#c-goal').value; s.days = L.spread(s.goal); } s.rest = +$('#c-rest').value; app.changed(); save(); };
+  $('#cfg').onchange = () => { const s = cfg(); s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) s[k] = $(`#c-${k}`).checked; if (s.goal !== +$('#c-goal').value) { s.goal = +$('#c-goal').value; s.days = L.spread(s.goal); } s.rest = +$('#c-rest').value; app.changed(); save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup. Choose the .json file you downloaded from Settings.');
@@ -57,6 +58,7 @@ function render(top = true) {
   else if (h.startsWith('routine-') && routine(h.slice(8))) sec = 'workouts';
   else if (h === 'programs') { programs(); sec = 'workouts'; }
   else if (h.startsWith('program-') && program(h.slice(8))) sec = 'workouts';
+  else if (h === 'review') { review(top); sec = 'progress'; }
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9));
   else if (h === 'settings') settings();

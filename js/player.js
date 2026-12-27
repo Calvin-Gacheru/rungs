@@ -157,16 +157,16 @@ export function finish() {
   st().sessions = [...before, ses].sort((x, y) => x.start - y.start); st().active = null; app.changed(); const extra = app.saved?.(ses, a) || ''; save();
   main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px"><h1>Workout saved</h1>
     <dl class="stats" style="padding-bottom:0"><div><dt>minutes</dt><dd class="big">${Math.round((end - a.start) / 6e4)}</dd></div><div><dt>${a.rounds ? 'rounds' : 'sets'}</dt><dd class="big">${a.rounds || count}</dd></div><div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div></dl></div></section>
-  <div class="wrap"><section class="sec" style="padding-bottom:0"><form id="feel"><fieldset><legend>How did it feel?</legend><div class="chips">${chips('feel', Object.entries(L.FEEL), '')}</div></fieldset><p class="soft small" id="feelnote" role="status" style="margin-top:10px">Your answer sets the next targets.</p></form></section>${extra}<div id="ups"></div>
+  <div class="wrap"><section class="sec" style="padding-bottom:0"><form id="feel"><fieldset><legend>How did it feel?</legend><div class="chips">${chips('feel', Object.entries(L.FEEL), '')}</div></fieldset><p class="soft small" id="feelnote" role="status" style="margin-top:10px">Your answer shapes what comes next.</p></form></section>${extra}<div id="ups"></div>
   <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note (optional)<textarea id="note" rows="2" maxlength="500" placeholder="Anything to remember for next time?"></textarea></label>
-  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#progress">See progress</a></div></section></div>`;
+  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#review">See today’s review</a></div></section></div>`;
   // Offer the next rung only from the rung the person is actually on.
   const ups = () => {
-    const l = a.light ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && (L.ready(e) || (ses.feel === 'easy' && !e.by && Math.min(...e.sets) >= BY_ID[e.id].hi - 1))).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
-    $('#ups').innerHTML = l.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${l.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">You’re at the top of the range for ${lower(o.name)}.</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : '';
+    const l = a.light ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
+    $('#ups').innerHTML = l.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${l.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">${ses.feel === 'easy' ? `${o.name} felt too easy.` : `You’re at the top of the range for ${lower(o.name)}.`}</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : '';
   };
   ups();
-  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = { easy: 'Next time these targets go up.', right: 'Next time the targets go up a little.', hard: 'Next time these targets come down.' }[ses.feel]; };
+  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung below.' : 'Next week’s targets go up as usual.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
   scrollTo(0, 0);
 }

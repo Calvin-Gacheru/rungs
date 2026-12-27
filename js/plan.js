@@ -71,7 +71,7 @@ export function session(P, slot, { levels, settings: s, sessions, best = 0 }) {
   return { ...out, mode: 'sets', rest: x.rest ?? s.rest, items: items.map(({ it, id }) => {
     if (it.share) { const top = Math.max(P.base || 0, best, 1), knee = top < 5, per = it.share.map(k => Math.max(1, Math.round(k * (knee ? 8 : top)))); return { id: knee ? 'knee-pushup' : id, sets: x.sets, per, target: per[0], max: it.max }; }
     const e = BY_ID[id], same = (id === it.id || id === it.noBar) && it.lo, lo = same ? it.lo : e.lo, hi = same ? it.hi : e.hi;
-    return { id, sets: x.sets, target: Math.max(1, Math.round(L.target(id, sessions, lo, hi) * (x.ease || 1))) };
+    return { id, sets: x.sets, target: Math.max(1, Math.round(L.target(id, sessions, undefined, lo, hi) * (x.ease || 1))) };
   }) };
 }
 

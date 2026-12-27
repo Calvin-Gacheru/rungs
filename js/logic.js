@@ -7,7 +7,7 @@ import { EXERCISES, BY_ID, GROUPS, KIT, MUSCLES, isVariant } from './exercises.j
 export const FOCUS = { full: 'Full body', push: 'Push', pull: 'Pull', legs: 'Legs', abs: 'Abs' };
 // Which area an exercise belongs to, and every label a saved workout can carry.
 export const AREA = { push: 'push', dips: 'push', pull: 'pull', row: 'pull', back: 'pull', legs: 'legs', abs: 'abs', cardio: 'cardio', mobility: 'mobility' };
-export const AREAS = { ...FOCUS, cardio: 'Conditioning', mobility: 'Mobility', walk: 'Walk' };
+export const KINDS = { ...FOCUS, cardio: 'Conditioning', mobility: 'Mobility', walk: 'Walk' };
 export const HOME_KIT = ['chair', 'table', 'wall', 'door', 'towel', 'blocks']; // assumed until someone says otherwise
 const WORK = 40; // seconds a set takes, on average
 
@@ -52,12 +52,23 @@ export function lastTime(id, sessions) {
   }
   return null;
 }
-// Next target: last time's weakest set plus one (five seconds for holds), kept inside the range.
-// "Too easy" adds two more steps. "Too hard" goes one step down, and may drop a little below the range.
-export function target(id, sessions, lo = BY_ID[id].lo, hi = BY_ID[id].hi) {
-  const last = lastTime(id, sessions); if (!last) return lo;
-  const step = BY_ID[id].hold ? 5 : 1, n = Math.min(...last.sets) + step * (last.feel === 'hard' ? -1 : last.feel === 'easy' ? 3 : 1);
-  return Math.max(last.feel === 'hard' ? Math.ceil(lo * .6) : lo, Math.min(hi, n));
+// Targets step up once a week: about 10% on last week's weakest set, at least one rep (five seconds for holds).
+// Within a week they stay put. After a missed week they hold, so coming back isn't harder than leaving.
+// "Too hard" also holds them for the next week. A lighter week isn't a missed one, so targets carry on after it.
+// `lo` and `hi` replace the exercise's own range when a program sets a different one.
+const stepUp = (e, v) => v + (e.hold ? Math.max(5, Math.round(v * 0.1)) : Math.max(1, Math.round(v * 0.1)));
+export function target(id, sessions, now = Date.now(), lo = BY_ID[id].lo, hi = BY_ID[id].hi) {
+  const e = BY_ID[id], wk = weekStart(now), old = sessions.filter(x => x.start < wk);
+  const before = lastTime(id, old), during = lastTime(id, sessions.filter(x => x.start >= wk));
+  const trained = old.some(x => x.start >= shiftWeek(wk, -1) && x.mode !== 'test' && x.ex.some(y => y.id === id && !y.by));
+  const weakest = before ? Math.min(...before.sets) : 0;
+  const want = Math.max(before && trained && before.feel !== 'hard' ? stepUp(e, weakest) : weakest, during ? Math.min(...during.sets) : 0);
+  return Math.max(lo, Math.min(hi, want || lo));
+}
+// Already at the top of the range and still on this exercise: grow by adding a set instead, unless it felt too hard.
+export function extraSet(id, sessions, now = Date.now()) {
+  const last = lastTime(id, sessions.filter(x => x.start < weekStart(now)));
+  return last && last.sets.length >= (last.feel === 'hard' ? 4 : 3) && last.sets.every(n => n >= BY_ID[id].hi) ? 1 : 0;
 }
 // Timed workouts have no reps to adjust, so the work time moves 5 seconds each time one felt easy or hard.
 export const shift = (src, sessions) => sessions.filter(x => x.src === src && !x.light).reduce((n, x) => Math.max(-10, Math.min(10, n + (x.feel === 'hard' ? -5 : x.feel === 'easy' ? 5 : 0))), 0);
@@ -68,7 +79,7 @@ export function ready(entry) {
   return !!e && !isVariant(e) && !entry.by && entry.sets.length >= 3 && entry.sets.every(n => n >= e.hi);
 }
 
-export function generate({ focus, minutes, levels, settings: s, sessions, seed = sessions.length }) {
+export function generate({ focus, minutes, levels, settings: s, sessions, seed = sessions.length, now = Date.now() }) {
   const rest = minutes <= 15 ? Math.min(60, s.rest) : s.rest;
   const total = Math.max(4, Math.floor(((minutes - 3) * 60) / (WORK + rest)));
   const per = total < 10 ? 2 : 3;
@@ -90,7 +101,7 @@ export function generate({ focus, minutes, levels, settings: s, sessions, seed =
   if (list.length < total / 4) list = [...new Set([...list, ...vars('abs'), main('legs'), ...vars('legs')])].filter(Boolean);
   const n = Math.max(2, Math.min(list.length, Math.round(total / per)));
   const sets = Math.max(2, Math.min(4, Math.floor(total / n)));
-  return { focus, minutes, rest, items: pairUp(list.slice(0, n)).map(e => ({ id: e.id, sets, target: target(e.id, sessions) })) };
+  return { focus, minutes, rest, items: pairUp(list.slice(0, n)).map(e => ({ id: e.id, sets: Math.min(4, sets + extraSet(e.id, sessions, now)), target: target(e.id, sessions, now) })) };
 }
 // Where possible, put a different area second in each pair.
 function pairUp(list) {
@@ -119,7 +130,7 @@ export function order(items, own = false) {
 const DAY = 864e5;
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
-const shiftWeek = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + 7 * n); return d.getTime(); };
+export const shiftWeek = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + 7 * n); return d.getTime(); };
 export const daysIn = (sessions, from, to) => new Set(sessions.filter(x => x.start >= from && x.start < to).map(x => dayKey(x.start))).size;
 
 export function weekStreak(sessions, goal, now) {
@@ -137,6 +148,44 @@ export function suggest(sessions, s) {
 export const spread = n => [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]][n];
 export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.filter(e => e.id === id && !e.by).flatMap(e => e.sets)));
 
+// Weekly summary. Dips count as push-ups, rows and floor back work as pulling. Mobility is left out.
+// Reps done on each side count twice. `secs` are holds, `timed` is interval work on other exercises, and conditioning is in minutes.
+export const AREAS = { push: 'Push-ups', pull: 'Pull-ups and rows', legs: 'Squats and legs', abs: 'Abs', cardio: 'Conditioning' };
+export const UNITS = ['reps', 'secs', 'timed', 'mins'];
+const REP = 3; // seconds, for conditioning that was counted in reps
+export function totals(sessions, from, to) {
+  const t = Object.fromEntries(Object.keys(AREAS).map(k => [k, { reps: 0, secs: 0, timed: 0, mins: 0, sets: 0 }])); let cardio = 0;
+  for (const x of sessions) if (x.start >= from && x.start < to) {
+    // Walks and conditioning workouts count for as long as they lasted, unless the length wasn't recorded.
+    const whole = x.mode === 'walk' || x.focus === 'cardio' ? Math.max(0, (x.end - x.start) / 1000 || 0) : 0;
+    cardio += whole; if (whole && !x.ex.length) t.cardio.sets++;
+    for (const { id, sets, by } of x.ex) {
+      const e = BY_ID[id], k = AREA[e?.group], a = t[k]; if (!a) continue;
+      const n = sets.reduce((p, n) => p + n, 0), inSecs = by === 'sec' || (e.hold && by !== 'rep'); a.sets += sets.length;
+      if (k === 'cardio') { if (!whole) cardio += inSecs ? n : n * REP; continue; }
+      if (inSecs && !e.hold && whole) continue; // already in the conditioning minutes
+      a[!inSecs ? 'reps' : e.hold ? 'secs' : 'timed'] += n * (e.side && by !== 'sec' ? 2 : 1);
+    }
+  }
+  t.cardio.mins = cardio ? Math.max(1, Math.round(cardio / 60)) : 0;
+  return t;
+}
+// Goals for the week starting at `wk`: 10% above the week before. After a missed week they repeat the last
+// trained week. After moving up a rung they drop to 70%, because each rep is now harder.
+export function goals(sessions, wk, levels) {
+  const old = sessions.filter(x => x.start < wk && (x.mode === 'walk' || x.ex.some(e => AREAS[AREA[BY_ID[e.id]?.group]])));
+  if (!old.length) return null;
+  const base = weekStart(old.at(-1).start), end = shiftWeek(base, 1), t = totals(old, base, end), grow = end === wk ? 1.1 : 1, top = {};
+  for (const x of old) if (x.start >= base) for (const e of x.ex) { const g = BY_ID[e.id]?.group, i = g ? fullLadder(g).indexOf(BY_ID[e.id]) : -1; if (i >= 0 && !e.by) top[g] = Math.max(top[g] ?? 0, i); }
+  for (const k in t) {
+    // Each ladder is compared with itself, so rows and pull-ups done in one week don't get mixed up.
+    const moved = !!levels && Object.keys(top).some(g => AREA[g] === k && fullLadder(g).findIndex(e => e.id === levels[g]) > top[g]);
+    for (const u of UNITS) t[k][u] = Math.ceil(+(t[k][u] * (moved ? 0.7 : grow)).toFixed(6));
+    t[k].moved = moved;
+  }
+  return t;
+}
+
 // Accept only well-formed data from a backup file; returns null if it isn't one.
 export const FEEL = { easy: 'Too easy', right: 'About right', hard: 'Too hard' };
 const MODE = ['sets', 'circuit', 'tabata', 'emom', 'amrap', 'walk', 'test'], text = (v, n) => String(v || '').slice(0, n);
@@ -147,7 +196,7 @@ export function clean(raw, defaults) {
   for (const g in levels) { const e = BY_ID[raw.levels?.[g]]; if (e && e.group === g && !isVariant(e)) levels[g] = e.id; }
   const sessions = raw.sessions.filter(x => x && Number.isFinite(x.start) && Array.isArray(x.ex)).map((x, i) => ({
     id: Number.isFinite(x.id) ? x.id : x.start + i, start: x.start, end: num(x.end, x.start, x.start + DAY, x.start),
-    focus: AREAS[x.focus] ? x.focus : 'full', note: text(x.note, 500),
+    focus: KINDS[x.focus] ? x.focus : 'full', note: text(x.note, 500),
     ...(x.name && { name: text(x.name, 80) }), ...(x.src && { src: text(x.src, 80) }), ...(MODE.includes(x.mode) && { mode: x.mode }), ...(FEEL[x.feel] && { feel: x.feel }),
     ...(Number.isInteger(x.rounds) && x.rounds > 0 && x.rounds < 1000 && { rounds: x.rounds }), ...(x.light === true && { light: true }),
     ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round), ...(['sec', 'rep'].includes(e.by) && { by: e.by }) })).filter(e => e.sets.length),

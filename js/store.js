@@ -27,6 +27,7 @@ function load() {
 export const seen = { get: () => { try { return +localStorage.getItem('rungs.seen') || 0; } catch { return 0; } }, set: t => { try { localStorage.setItem('rungs.seen', t); } catch {} } };
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
+  globalThis.dispatchEvent?.(new Event('rungs:saved')); // account.js syncs on this
 }
 export function replace(next) { state = next; save(); }
 export function reset() { state = fresh(); save(); }

@@ -31,11 +31,31 @@ test('no bar swaps pull-ups for rows and steps down hanging abs', () => {
   assert.equal(L.pullGroup(s), 'row');
   assert.equal(L.current('abs', { abs: 'hanging-knee-raise' }, s).id, 'hollow-hold');
 });
-test('target adds one rep to the weakest set and stays in range', () => {
-  assert.equal(L.target('pushup', []), 6);
-  assert.equal(L.target('pushup', [at(1, [{ id: 'pushup', sets: [9, 8, 7] }])]), 8);
-  assert.equal(L.target('pushup', [at(1, [{ id: 'pushup', sets: [20, 20] }])]), 12);
-  assert.equal(L.target('plank', [at(1, [{ id: 'plank', sets: [30] }])]), 35);
+const NOW = new Date(2026, 11, 16, 12).getTime(); // Wednesday; its week starts Monday 14
+test('targets step up once a week and hold within it', () => {
+  const T = (id, ss) => L.target(id, ss, NOW), p = (d, sets) => at(d, [{ id: 'pushup', sets }]);
+  assert.equal(T('pushup', []), 6);
+  assert.equal(T('pushup', [p(9, [9, 8, 7])]), 8);
+  assert.equal(T('pushup', [p(9, [9, 8, 7]), p(14, [8, 8, 8])]), 8, 'same all week');
+  assert.equal(T('pushup', [p(9, [9, 8, 7]), p(14, [5, 5, 5])]), 8, 'a bad day does not lower it');
+  assert.equal(T('pushup', [p(1, [8, 8, 8])]), 8, 'holds after a missed week');
+  assert.equal(T('pushup', [p(9, [20, 20])]), 12);
+  assert.equal(T('plank', [at(9, [{ id: 'plank', sets: [30] }])]), 35);
+});
+test('at the top of the range the next week adds a set', () => {
+  assert.equal(L.extraSet('pushup', [at(9, [{ id: 'pushup', sets: [12, 12, 12] }])], NOW), 1);
+  assert.equal(L.extraSet('pushup', [at(9, [{ id: 'pushup', sets: [12, 12, 11] }])], NOW), 0);
+  assert.equal(L.extraSet('pushup', [at(14, [{ id: 'pushup', sets: [12, 12, 12] }])], NOW), 0);
+});
+test('weekly totals and goals', () => {
+  const ss = [at(8, [{ id: 'pushup', sets: [10, 10] }, { id: 'table-row', sets: [8] }]), at(10, [{ id: 'pike-pushup', sets: [5] }, { id: 'split-squat', sets: [10] }, { id: 'plank', sets: [30] }])];
+  const wk = L.weekStart(NOW), t = L.totals(ss, L.shiftWeek(wk, -1), wk), lv = { ...levels, row: 'table-row', legs: 'split-squat' };
+  assert.deepEqual([t.push.reps, t.pull.reps, t.legs.reps, t.abs.secs], [25, 8, 20, 30]);
+  const g = L.goals(ss, wk, lv);
+  assert.deepEqual([g.push.reps, g.pull.reps, g.legs.reps, g.abs.secs], [28, 9, 22, 33]);
+  assert.equal(L.goals(ss, L.shiftWeek(wk, 1), lv).push.reps, 25, 'repeats after a missed week');
+  assert.equal(L.goals(ss, wk, { ...lv, push: 'diamond-pushup' }).push.reps, 18, 'eases after moving up');
+  assert.equal(L.goals([], wk, lv), null);
 });
 test('ready needs three sets at the top of the range', () => {
   assert.equal(L.ready({ id: 'pushup', sets: [12, 12, 12] }), true);
