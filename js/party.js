@@ -32,11 +32,11 @@ export async function shareCard(o) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'rungs.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 let last = null;
-export const shareBtn = o => { last = o; return `<button class="btn" data-do="sharecard">Share it</button>`; };
+export const shareBtn = o => { last = o; return `<button class="btn" data-do="sharecard">Share</button>`; };
 act.sharecard = () => last && shareCard(last);
 // Every ring closed. Shown once a day.
 export function allClosed(day, date, rows) {
   try { if (localStorage.getItem('rungs.closed') === day) return; localStorage.setItem('rungs.closed', day); } catch {}
-  sheet('Every ring closed', `<div class="cheer"><i>${icon('check')}</i><p>All ${rows.length} habits done today. See you tomorrow.</p></div><div class="row" style="justify-content:center;margin-top:18px"><button class="btn solid" data-do="close">Nice</button>${shareBtn({ over: date, title: 'Every ring closed', big: rows.length, unit: rows.length === 1 ? 'habit done today' : 'habits done today', rows })}</div>`);
+  sheet('Every ring closed', `<div class="cheer"><i>${icon('check')}</i><p>All ${rows.length} habits done today.</p></div><div class="row" style="justify-content:center;margin-top:18px"><button class="btn solid" data-do="close">Done</button>${shareBtn({ over: date, title: 'Every ring closed', big: rows.length, unit: rows.length === 1 ? 'habit done today' : 'habits done today', rows })}</div>`);
   confetti();
 }

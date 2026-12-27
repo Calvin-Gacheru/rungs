@@ -32,6 +32,7 @@ export function toast(msg, action, fn) {
 }
 export function save() { S.save(); if (S.saveFailed) toast('This browser is blocking saved data, so this won’t be kept.'); }
 
+export const back = (h, t) => `<a class="back" href="#${h}">${icon('left')}${t}</a>`;
 export const closeBtn = () => `<button type="button" class="icon" data-do="close" aria-label="Close">${icon('close')}</button>`;
 export function sheet(title, body) { dlg.onclick = null; dlg.innerHTML = `<div class="head"><h2>${esc(title)}</h2>${closeBtn()}</div>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 export function confirmBox(title, text, yes, fn) {

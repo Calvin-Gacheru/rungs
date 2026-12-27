@@ -4,10 +4,10 @@ import { usable } from './logic.js';
 
 export const MODES = {
   sets: { name: 'Sets and reps' },
-  circuit: { name: 'Circuit', about: 'Work, rest, and move to the next exercise.' },
+  circuit: { name: 'Circuit', about: '' },
   tabata: { name: 'Tabata', about: '20 seconds on, 10 seconds off, 8 rounds.' },
-  emom: { name: 'EMOM', about: 'Every minute on the minute: do the reps, then rest until the next minute starts.' },
-  amrap: { name: 'AMRAP', about: 'As many rounds as possible before time runs out.' },
+  emom: { name: 'EMOM', about: 'Start a set every minute, then rest until the next.' },
+  amrap: { name: 'AMRAP', about: 'As many rounds as you can before time runs out.' },
 };
 export const READY = 10, EACH = 45, SWITCH = 5;
 const WARM = ['cat-cow', 'wrist-stretch', 'thoracic-rotation', 'greatest-stretch', 'dislocate', 'deep-squat', 'hip-flexor'];

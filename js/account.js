@@ -66,7 +66,7 @@ export async function sync() {
     mount(); refresh();
   } catch (e) {
     console.info('Rungs sync:', e?.message || e);
-    setStatus(navigator.onLine ? 'Couldn’t sync. Your workouts are safe on this device, and it will try again.' : 'Offline. It will sync when you’re back online.');
+    setStatus(navigator.onLine ? 'Couldn’t sync yet. Everything is safe on this device.' : 'Offline. Changes sync when you reconnect.');
   } finally { busy = false; if (again) { again = false; sync(); } }
 }
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -117,38 +117,37 @@ addEventListener('rungs:bell', () => {
 });
 function remView() {
   const head = '';
-  if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'On an iPhone, reminders work once Rungs is on your Home Screen. In Safari, tap Share, then <b>Add to Home Screen</b>. Open Rungs from there and come back to this page.' : 'This browser can’t show reminders. Try Chrome, Edge or Safari.'}</p>`;
+  if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'Add Rungs to your Home Screen first. In Safari, tap Share, then <b>Add to Home Screen</b>, and open it from there.' : 'This browser can’t show reminders.'}</p>`;
   if (!rem) return `${head}<p class="soft">Checking…</p>`;
-  if (!rem.on) return `${head}<p style="max-width:60ch">A nudge to train on your training days, one in the evening if habits are still open, and any habit at its own time. Quiet when you’ve already done them.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications for Rungs are blocked.</strong> Allow them in your phone’s settings first.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
-  return `${head}<div class="set" style="margin-top:12px"><label for="ac-rt"><h3>Time to train</h3><span class="soft small">Training days only, if you haven’t trained yet</span></label>${times('rt', rem.train)}</div>
-    <div class="set"><label for="ac-rh"><h3>Habits left</h3><span class="soft small">Only if some are still open</span></label>${times('rh', rem.habits)}</div>
-    <p class="soft small" style="margin-top:10px;max-width:60ch">For one habit at its own time, tap its name on the Habits page, then Change habit.</p>
-    <div class="row" style="margin-top:12px">${btn('rtest', 'Send a test')}${btn('roff', 'Turn off on this phone', 'link')}</div>`;
+  if (!rem.on) return `${head}<p style="max-width:60ch">For workouts and habits you haven’t done yet.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications are blocked.</strong> Allow them for Rungs in your phone’s settings.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
+  return `${head}<div class="set" style="margin-top:12px"><label for="ac-rt"><h3>Workouts</h3><span class="soft small">Training days</span></label>${times('rt', rem.train)}</div>
+    <div class="set"><label for="ac-rh"><h3>Open habits</h3><span class="soft small">Every day</span></label>${times('rh', rem.habits)}</div>
+    <p class="soft small" style="margin-top:10px;max-width:60ch">To give a habit its own time, edit it on the Habits page.</p>
+    <div class="row" style="margin-top:12px">${btn('rtest', 'Send test')}${btn('roff', 'Turn off', 'link')}</div>`;
 }
 
 /* ---------- settings section ---------- */
 const btn = (id, t, c = 'btn') => `<button type="button" class="${c}" id="ac-${id}">${t}</button>`;
-const field = (id, label, type, auto) => `<label class="f">${label}<input type="${type}" id="ac-${id}" autocomplete="${auto}" style="min-height:46px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;font-size:16px"></label>`;
+const field = (id, label, type, auto) => `<label class="f">${label}<input type="${type}" id="ac-${id}" autocomplete="${auto}" style="min-height:46px"></label>`;
 const hours = at => { const o = []; for (let m = 0; m < 1440; m += 30) { const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; o.push(`<option value="${v}" ${v === at ? 'selected' : ''}>${new Date(2026, 0, 1, m / 60 | 0, m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>`); } return o.join(''); };
 function view() {
   if (recovering && user) return `<h2>Choose a new password</h2><form id="ac-new" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('pw2', 'New password', 'password', 'new-password')}<button class="btn solid">Save password</button></form>`;
-  if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
+  if (!user) return `<h2>Account</h2>
     <form id="ac-in" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
     <div class="row"><button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</div></form>`;
-  return `${fold('rem', 'Phone reminders', `${remView()}<p id="ac-rsay" role="status" style="margin-block:8px;font-weight:600"></p>`)}${fold('acc', 'Account and evening email', `<p>Signed in as <b id="ac-who" style="overflow-wrap:anywhere"></b></p>
-    <div class="set" style="margin-top:12px"><label for="ac-on"><h3>Evening review email</h3><span class="soft small">What you did today, your week so far, and next week’s goals on Sundays</span></label><input class="sw" type="checkbox" role="switch" id="ac-on" ${prefs?.on ? 'checked' : ''} ${prefs ? '' : 'disabled'}></div>
-    <div class="set"><label for="ac-at"><h3>Send it at</h3></label><select id="ac-at" ${prefs ? '' : 'disabled'}>${hours(prefs?.at ?? '20:00')}</select></div>
-    <div class="row" style="margin-top:12px">${btn('test', 'Email me one now')}${btn('sync', 'Sync now')}${btn('out', 'Sign out', 'link')}</div>
-    <p class="soft small" style="margin-top:10px;max-width:60ch">Your workouts are saved on this device and in your account. Deleting or erasing them here removes them from both.</p>`)}`;
+  return `${fold('rem', 'Reminders', `${remView()}<p id="ac-rsay" role="status"></p>`)}${fold('acc', 'Account', `<p class="soft" id="ac-who" style="overflow-wrap:anywhere"></p>
+    <div class="set" style="margin-top:12px"><label for="ac-on"><h3>Evening review email</h3></label><input class="sw" type="checkbox" role="switch" id="ac-on" ${prefs?.on ? 'checked' : ''} ${prefs ? '' : 'disabled'}></div>
+    <div class="set"><label for="ac-at"><h3>Send at</h3></label><select id="ac-at" ${prefs ? '' : 'disabled'}>${hours(prefs?.at ?? '20:00')}</select></div>
+    <div class="row" style="margin-top:12px">${btn('test', 'Send one now')}${btn('sync', 'Sync now')}${btn('out', 'Sign out', 'link')}</div>`)}`;
 }
 const say = t => { const p = $('#ac-say'); if (p) p.textContent = t; };
 function setStatus(t) { status = t; const p = $('#ac-status'); if (p) p.textContent = user ? t : ''; }
 function mount() {
   const box = $('#main'), old = $('#account'); if (location.hash !== '#settings' || !box) return;
   if (old && old.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName) && !user) return;
-  const el = old || Object.assign(document.createElement('section'), { id: 'account', className: 'sec' });
+  const el = old || Object.assign(document.createElement('section'), { id: 'account', className: 'group' });
   const html = view(); if (old && el.dataset.v === html) return;
-  el.dataset.v = html; el.innerHTML = html + '<p class="small soft" id="ac-status" style="margin-top:8px"></p><p id="ac-say" role="status" style="margin-top:8px;font-weight:600"></p>';
+  el.dataset.v = html; el.innerHTML = html + '<p class="small soft" id="ac-status" ></p><p id="ac-say" role="status"></p>';
   if ($('#ac-who') || el.querySelector('#ac-who')) el.querySelector('#ac-who').textContent = user.email;
   if (!old) (box.querySelector('.wrap') || box).append(el);
   setStatus(status); wire(); if (user && !rem && phone.able()) loadRem();
@@ -172,9 +171,9 @@ function wire() {
   const setPrefs = () => run(null, async () => { const next = { on: $('#ac-on').checked, at: $('#ac-at').value }; const r = await sb.from('profiles').update({ review_on: next.on, review_at: next.at, tz: zone() }).eq('user_id', user.id).select('review_on'); if (r.error || !r.data.length) { mount(); $('#ac-on').checked = prefs.on; $('#ac-at').value = prefs.at; throw r.error || new Error('try again in a moment'); } prefs = next; $('#account').dataset.v = view(); say(next.on ? `You’ll get your review every evening at ${$('#ac-at').selectedOptions[0].text}.` : 'Evening email is off.'); });
   on('on', 'change', setPrefs); on('at', 'change', setPrefs);
   const near = fn => e => { const b = e.currentTarget; b.disabled = true; const p = t => { const x = $('#ac-rsay'); if (x) x.textContent = t; }; p(''); fn(p).catch(e => p(e.plain || !navigator.onLine ? (navigator.onLine ? `Reminders are off: ${e.message}.` : 'You’re offline. Try again when you’re connected.') : `That didn’t work: ${e.message || 'unknown error'}.`)).finally(() => { b.disabled = false; }); };
-  on('ron', 'click', near(async p => { await phoneOn(); p('Reminders are on. Pick your times.'); }));
-  on('roff', 'click', near(async p => { await phoneOff(); await loadRem(); p('Reminders are off on this phone.'); }));
-  on('rtest', 'click', near(async p => { const r = await ask('test'), n = r.ok ? (await r.json()).sent : 0; p(r.status === 429 ? 'You just sent one. Wait a few seconds.' : n ? 'Sent. It should appear within a few seconds.' : 'It couldn’t be delivered. Turn reminders off and on again.'); }));
+  on('ron', 'click', near(async p => { await phoneOn(); p('Reminders are on'); }));
+  on('roff', 'click', near(async p => { await phoneOff(); await loadRem(); p('Reminders are off'); }));
+  on('rtest', 'click', near(async p => { const r = await ask('test'), n = r.ok ? (await r.json()).sent : 0; p(r.status === 429 ? 'You just sent one. Wait a few seconds.' : n ? 'Sent' : 'It couldn’t be delivered. Turn reminders off and on again.'); }));
   const setTimes = near(async p => { const t = $('#ac-rt').value, h = $('#ac-rh').value; ok(await sb.from('reminders').upsert({ train_at: t || null, habits_at: h || null, tz: zone() }, { onConflict: 'user_id' })); rem = { ...rem, train: t, habits: h }; if ($('#account')) $('#account').dataset.v = view(); p('Saved.'); });
   on('rt', 'change', setTimes); on('rh', 'change', setTimes);
   on('sync', 'click', () => sync());

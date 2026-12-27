@@ -19,7 +19,7 @@ const CORE = [ // easier, middle and harder lists for Core 28
 
 export const PROGRAMS = [
   { id: 'lean', name: 'Lean 2027', weeks: 12, days: [0, 1, 2, 3, 4, 5], drop: [3, 5, 1, 4], featured: true, repeat: true,
-    about: 'Three strength days, two conditioning days and a brisk walk each week, with a lighter week every fourth. Finish it, then start again a rung higher.',
+    about: 'Three days of strength, two of conditioning and a brisk walk. Every fourth week is lighter.',
     base: { push: 'decline-pushup', pull: 'pullup', row: 'table-row', legs: 'bulgarian-squat', abs: 'leg-raise' },
     week(w) {
       const start = w < 2, light = w % 4 === 3, sets = start || light ? 2 : 3, o = light ? { light, ease: .9 } : {};
@@ -27,15 +27,15 @@ export const PROGRAMS = [
       return [strength('Strength A', LEAN.a, sets, o), c, strength('Strength B', LEAN.b, sets, o), { kind: 'walk', name: 'Brisk walk', mins: 40 }, strength('Strength A', LEAN.a, sets, o), c];
     } },
   { id: 'foundation', name: '30-day foundation', weeks: 5, days: [0, 2, 4], drop: [2, 1],
-    about: 'For beginners. Learn the basic push, squat, pull and brace, three days a week, and finish on day 29 with a full session to compare with your first.',
+    about: 'Push, squat, pull and brace, from the beginning. The last session shows how far you’ve come.',
     base: { push: 'knee-pushup', pull: 'scap-pull', row: 'bent-row', legs: 'squat', abs: 'plank' },
     week(w) {
       const n = w ? 3 : 2, a = strength('Basics A', 'knee-pushup:8-12 squat:10-20 scap-pull/bent-row:6-10 plank:20-60', n);
-      if (w === 4) return [{ ...a, name: 'Look how far you’ve come' }];
+      if (w === 4) return [{ ...a, name: 'Final session' }];
       return [a, strength('Basics B', 'incline-pushup:8-12 reverse-lunge:8-12 superman-hold:15-40 glute-bridge:10-20 dead-bug:6-12', n), circuit('Easy circuit', 'jumping-jack squat shadow-boxing dead-bug glute-bridge', 30, 30, w ? 3 : 2)];
     } },
   { id: 'first-pullup', name: 'First pull-up', weeks: 8, days: [0, 2, 4], drop: [1], needs: 'bar', fixed: true,
-    about: 'From hanging to pulling. Grip and shoulder control first, then slow lowering, then your first full reps.',
+    about: 'Grip and control first, then slow lowering, then your first full reps.',
     week(w) {
       const grip = strength('Hang and row', 'dead-hang:20-45 scap-pull:6-10 bent-row:8-12 hollow-hold:15-45', w === 3 ? 2 : 3, w === 3 ? { light: true } : {});
       if (w < 2) return [grip, strength('Shoulders and back', 'scap-pull:6-10 superman-hold:15-40 prone-y:8-15 dead-hang:20-45'), grip];
@@ -45,16 +45,16 @@ export const PROGRAMS = [
       return w === 7 ? [slow, { ...grip, sets: 2, light: true }, strength('Pull-up test', 'chinup:1-8 pullup:1-8 dead-hang:20-45', 2)] : [reps, grip, slow];
     } },
   { id: 'hundred', name: '100 push-ups', weeks: 8, days: [0, 2, 4], drop: [1], fixed: true, asksBest: true,
-    about: 'Five sets, three days a week, sized from your best set and resized every time you beat it. The last set is always as many as you can. A hundred in a row is a long climb, so repeat it if you need to.',
+    about: 'Sized from your best set, and resized each time you beat it. The last set is always as many as you can.',
     week(w) {
       const light = w === 3, p = [.5, .55, .6, .45, .6, .65, .7, .6][w], day = (name, k) => ({ kind: 'strength', name, sets: light ? 3 : 5, rest: 90, light, items: [{ id: 'pushup', share: [p + k, p + k + .05, p + k - .05, p + k - .05, p + k].slice(light ? 2 : 0), max: !light }] });
       return [day('Volume', 0), day('Shorter sets', -.05), w === 7 ? { kind: 'strength', name: 'Test day', sets: 1, rest: 90, items: [{ id: 'pushup', share: [.95], max: true }] } : day('Longer sets', .05)];
     } },
   { id: 'core28', name: 'Core 28', weeks: 4, days: [0, 1, 2, 4, 5], drop: [4, 3, 2], fixed: true,
-    about: 'Five short core sessions a week for four weeks, from 5 minutes up to 10, with two rest days.',
+    about: 'Five short core sessions a week, from 5 minutes up to 10.',
     week(w) { return [0, 1, 2, 0, 1].map((k, i) => ({ ...circuit(['Front abs', 'Side abs', 'All-round abs', 'Front abs again', 'Side abs again'][i], CORE[k][1], [30, 30, 40, 40][w], [30, 20, 20, 20][w], w ? 2 : 1, 30), byLevel: CORE[k].map(items) })); } },
   { id: 'skills', name: 'Skills', weeks: 8, days: [0, 1, 3, 5], drop: [3],
-    about: 'Practice toward the pistol squat, L-sit, handstand and one-arm push-up. Stop each set while it still looks good.',
+    about: 'Works toward the pistol squat, L-sit, handstand and one-arm push-up.',
     base: { push: 'archer-pushup', pull: 'pullup', row: 'table-row', legs: 'box-pistol', abs: 'hollow-hold' },
     week(w) {
       const light = w % 4 === 3, n = light ? 2 : w < 2 ? 3 : 4, o = light ? { light, ease: .9 } : {};

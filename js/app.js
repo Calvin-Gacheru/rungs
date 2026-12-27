@@ -20,21 +20,18 @@ import { $, main, dlg, st, cfg, plural, icon, chips, toast, save, confirmBox, sa
 /* ---------- settings ---------- */
 function settings() {
   const s = cfg();
-  const sw = ([k, t, d]) => `<div class="set"><label for="c-${k}"><h3>${t}</h3><span class="soft small">${d}</span></label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`;
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Settings</h1></section><div class="cfg">
-    <div class="set"><label for="c-goal"><h3>Training days a week</h3><span class="soft small">4 or more rotates push, pull and legs</span></label><select id="c-goal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === s.goal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <div class="set"><label for="c-rest"><h3>Rest between sets</h3></label><select id="c-rest">${[...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === s.rest ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></div>
-    ${sw(['bar', 'I have a pull-up bar', 'Off swaps pull-ups for rows'])}${sw(['voice', 'Voice cues', 'Says the exercise, “rest” and the last three seconds'])}</div></div>
-  <div class="wrap"><details class="more-opts"><summary>More options</summary><div class="cfg">
-    <div class="set" style="display:block"><form id="ckit"><fieldset><legend>Other kit I have</legend><div class="chips">${chips('kit', Object.entries(KIT).filter(([k]) => k !== 'bar'), s.kit, 'checkbox')}</div><p class="soft small" style="margin-top:8px">Workouts only use what’s ticked here.</p></fieldset></form></div>
-    ${[['guide', 'Offer a warm-up and cool-down', 'Five minutes each. You can always skip them'], ['body', 'Weight and waist log', 'Adds a chart to Progress, and calorie estimates once you enter a weight'], ['sound', 'Beeps', 'On an iPhone, turn Silent Mode off to hear them'], ['vibrate', 'Vibration', canBuzz() ? 'Buzzes when a timer ends' : 'This phone or browser doesn’t let websites vibrate'], ['awake', 'Keep the screen on', canStayAwake() ? 'While a workout is open' : 'Not supported by this browser. Set Auto-Lock to Never in your phone’s display settings while you train']].map(sw).join('')}</div>
-    <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser and in your account. A backup is your own copy of everything, in a file.</p>
-      <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><button class="btn" data-do="csv">Export history as CSV</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-      <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></details></div>`;
-  main.onchange = e => { if (!e.target.closest('.cfg') || location.hash !== '#settings') return; const s = cfg(); s.kit = new FormData($('#ckit')).getAll('kit'); for (const k of ['bar', 'voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) s[k] = $(`#c-${k}`).checked; if (s.goal !== +$('#c-goal').value) { s.goal = +$('#c-goal').value; s.days = L.spread(s.goal); } s.rest = +$('#c-rest').value; app.changed(); save(); };
+  const sw = ([k, t, d]) => `<div class="set"><label for="c-${k}"><h3>${t}</h3>${d ? `<span class="soft small">${d}</span>` : ''}</label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`;
+  const pick = (k, t, l, w = n => n) => `<div class="set"><label for="c-${k}"><h3>${t}</h3></label><select id="c-${k}">${l.map(n => `<option value="${n}" ${n === s[k] ? 'selected' : ''}>${w(n)}</option>`).join('')}</select></div>`;
+  const fold = (t, body) => `<details class="more-opts"><summary>${t}</summary>${body}</details>`;
+  main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:18px"><h1>Settings</h1></section>
+    <div class="cfg group">${pick('goal', 'Training days a week', [1, 2, 3, 4, 5, 6, 7])}${pick('rest', 'Rest between sets', [...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b), n => `${n} sec`)}${sw(['guide', 'Warm-up and cool-down'])}${sw(['body', 'Weight and waist log'])}</div>
+    <div class="cfg group">${fold('Equipment', `${sw(['bar', KIT.bar])}<form id="ckit"><fieldset><legend class="sr">Other equipment</legend><div class="chips">${chips('kit', Object.entries(KIT).filter(([k]) => k !== 'bar'), s.kit, 'checkbox')}</div></fieldset></form>`)}
+    ${fold('Sound and screen', `${sw(['voice', 'Voice cues'])}${sw(['sound', 'Beeps', 'Muted by Silent Mode'])}${canBuzz() ? sw(['vibrate', 'Vibration']) : ''}${canStayAwake() ? sw(['awake', 'Keep screen on']) : ''}`)}</div></div>
+  <div class="wrap"><div class="group">${fold('Your data', `<div class="list"><button data-do="export">Download backup</button><button data-do="import">Restore backup</button><button data-do="csv">Export history (CSV)</button><button data-do="replace-levels">Redo starting questions</button><button class="bad" data-do="wipe">Erase everything</button></div><input type="file" id="file" accept=".json,application/json" hidden>`)}</div></div>`;
+  main.onchange = e => { if (!e.target.closest('.cfg') || location.hash !== '#settings') return; const s = cfg(); s.kit = new FormData($('#ckit')).getAll('kit'); for (const k of ['bar', 'voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) if ($(`#c-${k}`)) s[k] = $(`#c-${k}`).checked; if (s.goal !== +$('#c-goal').value) { s.goal = +$('#c-goal').value; s.days = L.spread(s.goal); } s.rest = +$('#c-rest').value; app.changed(); save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
-    e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup. Choose the .json file you downloaded from Settings.');
+    e.target.value = ''; if (!c) return toast('That isn’t a Rungs backup file');
     confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { const old = st(); S.replace(swapIn(c, Date.now(), old)); app.changed(); render(); toast('Backup restored', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); });
   };
 }
@@ -45,7 +42,7 @@ Object.assign(act, {
   noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { dropDraft(); st().setup = true; save(); location.hash = '#today'; render(); },
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
-  wipe: () => confirmBox('Erase everything?', 'All workouts, habits, rungs and settings will be deleted, here and in your account. Progress photos stay until you delete them on the Photos page. Download a backup first if you might want them.', 'Erase', () => { const old = st(); S.reset(); S.replace(swapIn(st(), Date.now(), old)); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); }),
+  wipe: () => confirmBox('Erase everything?', 'This deletes your workouts, habits and settings, here and in your account. Progress photos stay on this phone.', 'Erase', () => { const old = st(); S.reset(); S.replace(swapIn(st(), Date.now(), old)); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); }),
 });
 
 /* ---------- routes ---------- */
