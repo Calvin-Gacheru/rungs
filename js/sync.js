@@ -2,10 +2,10 @@
 // Nothing here lists the app's fields, so new kinds of data sync without changes. Tested in test/sync.test.js.
 // meta = { owner, up: {id: ms}, gone: {id: ms}, pup: ms, seen: {id: hash}, prof: hash }
 
-import { join } from './habits.js';
+import { joinAll } from './habits.js';
 
 const LOCAL_ONLY = ['v', 'sessions', 'active']; // everything else in the saved state follows the account
-export const profile = s => Object.fromEntries(Object.entries(s).filter(([k, v]) => !LOCAL_ONLY.includes(k) && !(/^habits/.test(k) && !v?.length))); // no habits yet reads the same as a copy of the app from before habits
+export const profile = s => Object.fromEntries(Object.entries(s).filter(([k, v]) => !LOCAL_ONLY.includes(k) && !(/^(habits|breaks)/.test(k) && !v?.length))); // no habits yet reads the same as a copy of the app from before habits
 // Things a person makes. On a device's first sign-in they join what's in the account instead of being replaced by it.
 const JOIN = { routines: x => x.id, favs: x => x, body: x => x.d };
 const body = ({ id, ...x }) => x;
@@ -53,18 +53,18 @@ export function merge(s, m, rows, prof, linked, check) {
     // An older copy of the app leaves out fields it doesn't know. Keep this device's own rather than clearing them.
     const raw = { ...profile(s), ...prof.data, settings: { ...s.settings, ...prof.data.settings }, levels: { ...s.levels, ...prof.data.levels }, sessions: [] };
     // Habits are ticked all day on every device, so they are combined tick by tick instead of the newest copy replacing the other.
-    Object.assign(raw, join(prof.data, s)); const own = join(prof.data, {});
-    let joined = hash([raw.habits, raw.habitsGone]) !== hash([own.habits, own.habitsGone]);
+    Object.assign(raw, joinAll(prof.data, s)); const own = joinAll(prof.data, {}), kept = x => [x.habits, x.habitsGone, x.breaks, x.breaksGone];
+    let joined = hash(kept(raw)) !== hash(kept(own));
     if (!linked) {
       for (const k in JOIN) { const there = new Set((raw[k] || []).map(JOIN[k])), extra = (s[k] || []).filter(x => !there.has(JOIN[k](x))); if (extra.length) { raw[k] = [...(raw[k] || []), ...extra]; joined = true; } }
       if (!raw.program && s.program) { raw.program = s.program; joined = true; }
     }
     const c = check(raw), was = hash(profile(s));
-    Object.assign(state, profile(c), { habits: c.habits, habitsGone: c.habitsGone, setup: !!prof.data.setup }); pup = theirs;
+    Object.assign(state, profile(c), { habits: c.habits, habitsGone: c.habitsGone, breaks: c.breaks, breaksGone: c.breaksGone, setup: !!prof.data.setup }); pup = theirs;
     if (joined) { pup = theirs + 1; pushProfile = { up: pup, data: profile(state) }; }
     if (hash(profile(state)) !== was) changed = true;
   } else if (pup > theirs) {
-    const h = join(s, prof?.data); if (hash([h.habits, h.habitsGone]) !== hash([s.habits || [], s.habitsGone || []])) { Object.assign(state, h); changed = true; }
+    const h = joinAll(s, prof?.data); if (['habits', 'habitsGone', 'breaks', 'breaksGone'].some(k => hash(h[k]) !== hash(s[k] || []))) { Object.assign(state, h); changed = true; }
     pushProfile = { up: pup, data: profile(state) };
   }
   const meta = { ...m, up, gone, pup, prof: hash(profile(state)), seen: Object.fromEntries(state.sessions.map(x => [x.id, hash(body(x))])) };

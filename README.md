@@ -10,6 +10,7 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Phone reminders:** a nudge on training days and one for open habits, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.
 - **Celebrations and photos:** confetti and a shareable card for a new best or a day of closed rings, and monthly progress photos with a before-and-after slider. Photos stay on the phone.
 - **Habits:** a ring for each habit, filled with a tap. Once or several times a day, every day or a few days a week, with streaks and a calendar to fix past days. A saved workout ticks its own habit.
+- **Breaking habits:** a count of days free towards the next milestone, a five-minute urge timer, and slips logged with what set them off, so one never wipes out the rest.
 - **Offline:** works without a connection and installs to your phone's home screen.
 - **Private:** the app opens only after the owner signs in, and then works offline. Workouts are saved in the browser and in the owner's account, which keeps two devices in step and can email the review each evening. Nothing is sent anywhere before sign-in. You can also download a backup in Settings. See [docs/sync.md](docs/sync.md).
 
@@ -53,6 +54,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `remind.js`, `phone.js` | What a reminder says, and switching reminders on for a phone |
 | `party.js`, `photos.js` | Confetti and the share card, and progress photos |
 | `habits.js`, `rings.js` | Habit rules (streaks, combining two devices), and the Habits screen |
+| `breaks.js`, `free.js` | The same for habits being broken: time free, slips and urges |
 | `lock.js`, `account.js`, `sync.js` | The sign-in screen, the account, and how two devices are combined |
 | `store.js` | Saving to the browser |
 
