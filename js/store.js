@@ -4,7 +4,7 @@ export const DEFAULTS = {
   v: 1, setup: false,
   settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 90, goal: 3, minutes: 30, level: 1 },
   levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank', dips: 'bent-dip', back: 'superman-hold' },
-  sessions: [], active: null, favs: [], routines: [],
+  sessions: [], active: null, favs: [], routines: [], program: null,
 };
 const fresh = () => structuredClone(DEFAULTS);
 export let state = load();

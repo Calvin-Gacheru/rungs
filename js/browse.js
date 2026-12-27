@@ -6,6 +6,7 @@ import { kitText } from './library.js';
 import { KIT } from './exercises.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
+import { P_BY_ID } from './programs.js';
 import { pick } from './builder.js';
 import { $, main, st, cfg, esc, unit, icon, LINES, options, chips, plural, toast, save, act, app } from './ui.js';
 
@@ -14,7 +15,7 @@ const star = x => { const on = st().favs.includes(x.id); return `<button class="
 const mins = r => Math.max(1, Math.round(setsLength(r.items.map(i => ({ ...i, target: i.n })), 60) / 60));
 export function workouts() {
   const rs = st().routines;
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Workouts</h1>
+  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Workouts</h1><a class="promo" href="#programs"><strong>Programs</strong><span>${st().program ? `You’re on ${P_BY_ID[st().program.id].name}` : 'Weeks of training, planned for you'}</span>${icon('right')}</a>
     <div class="head" style="margin:22px 0 12px"><h2>Your routines</h2><button class="btn" data-do="rnew">New routine</button></div>
     ${rs.length ? `<ul class="wlist">${rs.map(r => `<li><a href="#routine-${r.id}">${figure(r.items[0]?.id || 'pushup')}<div><h3>${esc(r.name)}</h3><p class="soft small">${plural(r.items.length, 'exercise')}${r.items.length ? `, about ${mins(r)} min` : ''}</p></div></a>${r.items.length ? `<button class="btn" data-do="rstart" data-id="${r.id}" aria-label="Start ${esc(r.name)}">Start</button>` : ''}</li>`).join('')}</ul>` : '<p class="soft" style="max-width:60ch">Build your own from any exercise, or save a past workout from the Progress screen.</p>'}
     <p style="margin-top:16px"><a href="#timer" class="link" style="display:inline-block">Set up a circuit, Tabata, EMOM or AMRAP</a></p></section>

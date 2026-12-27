@@ -153,3 +153,12 @@ label.f{display:grid;gap:6px;font-weight:700}label.f>*{font-weight:400;width:100
 .icon.fav[aria-pressed=true]{color:light-dark(#9a6b00,#ffe14a)}.icon.fav[aria-pressed=true] svg{fill:currentColor}
 .rt{border-top:2px solid var(--line);padding:14px 0;display:grid;gap:12px}.rt.pair{border-bottom:0}.rt.pair+.rt{border-top:0;margin-top:-6px;padding-top:0}.rt .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.rt .nums input{width:100%}.rt.join{border-left:6px solid var(--court);padding-left:12px}
 .rt .head h3{flex:1}.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}.check input{width:22px;height:22px;accent-color:var(--court)}
+
+/* programs and the week strip */
+.promo{display:grid;grid-template-columns:1fr auto;align-items:center;background:var(--court);color:#fff;border-radius:12px;padding:14px 16px;margin-top:18px;text-decoration:none}.promo strong{font-size:18px}.promo span{grid-column:1}.promo svg{grid-area:1/2/3/3;width:24px;height:24px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding-block:14px 0}.week button{border:0;background:none;color:#fff;border-radius:10px;padding:6px 0 8px;display:grid;justify-items:center;gap:4px;font-size:13px;font-weight:600;min-height:64px}.week button:hover{background:#ffffff1f}
+.week .now{background:#ffffff26;font-weight:800}.week i{width:30px;height:30px;border-radius:50%;border:2px solid #ffffff80;display:grid;place-items:center}.week i svg{width:18px;height:18px;stroke-width:3}
+.week .done i{background:var(--ball);border-color:var(--ball);color:#0c1738}.week .due i{border-color:var(--ball);border-width:4px}.week .rest i{border-color:transparent}.week .rest i::after{content:"";width:7px;height:7px;border-radius:50%;background:#ffffff80}.week .missed i{border-style:dashed}
+.progs{display:grid;gap:14px}@media(min-width:760px){.progs{grid-template-columns:1fr 1fr}.progs .featured{grid-column:1/-1}}
+.progs a{display:grid;gap:6px;align-content:start;background:var(--tint);border-radius:12px;padding:16px;color:inherit;text-decoration:none}.progs a:hover h2{text-decoration:underline}.progs .featured{background:var(--court);color:#fff}.progs .featured .soft{color:#dbe4ff}
+.sched>li{border-top:2px solid var(--line);padding:12px 0}.sched ul{display:grid;gap:2px;margin-top:4px}.sched li li{display:grid;grid-template-columns:24px 44px 1fr;gap:8px;align-items:center}.sched svg{width:18px;height:18px}.sched .cur{border-left:6px solid var(--court);padding-left:12px}

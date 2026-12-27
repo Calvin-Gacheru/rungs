@@ -3,71 +3,14 @@ import * as L from './logic.js';
 import * as S from './store.js';
 import { figure, animate } from './figure.js';
 import { moves, move } from './library.js';
-import { start, player, stopPlayer, wakeUp, exList } from './player.js';
+import { player, stopPlayer, wakeUp, exList } from './player.js';
 import { timer } from './builder.js';
+import { today, forget } from './today.js';
+import { programs, program, tick } from './plans.js';
+import { setup } from './setup.js';
 import { workouts, workout, routine } from './browse.js';
 import { canBuzz, canStayAwake } from './sound.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
-
-/* ---------- today ---------- */
-let plan = null, pick = null, seed = 0;
-function makePlan() {
-  const s = cfg();
-  pick ??= L.suggest(st().sessions, s);
-  plan = L.generate({ focus: pick, minutes: s.minutes, levels: st().levels, settings: s, sessions: st().sessions, seed: st().sessions.length + seed });
-}
-
-function today() {
-  if (!st().setup) return setup();
-  if (!plan) makePlan();
-  const now = Date.now(), wk = L.weekStart(now), done = L.daysIn(st().sessions, wk, now + 1), goal = cfg().goal;
-  const did = st().sessions.some(x => L.dayKey(x.start) === L.dayKey(now)), running = st().active;
-  main.innerHTML = `
-  <section class="court">${LINES}<div class="wrap hero">
-    <div><h1>${running ? 'Workout in progress' : `${L.FOCUS[plan.focus]}, about ${L.estimate(plan)} minutes`}</h1>
-      <p style="margin-top:10px">${running ? `${esc(running.name || 'Your workout')} is paused. Pick up where you left off.` : did ? 'You’ve already trained today. Rest is fine too.' : `${plural(done, 'day')} trained this week, out of a goal of ${goal}.`}</p>
-      <button class="btn go" data-do="${running ? 'resume' : 'start'}">${running ? 'Resume workout' : 'Start workout'}</button>
-      ${running ? '<button class="link" data-do="discard">Discard it</button>' : ''}</div>
-    ${figure(plan.items[0].id, { move: true, label: BY_ID[plan.items[0].id].name })}
-  </div></section>
-  ${running ? '' : `<div class="wrap"><form class="sec opts" id="opts">
-    <fieldset><legend>Train</legend><div class="chips">${chips('focus', Object.entries(L.FOCUS), plan.focus)}</div></fieldset>
-    <fieldset><legend>Time</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), cfg().minutes)}</div></fieldset></form>
-  <section class="sec" style="padding-top:0"><div class="head"><h2>Your workout</h2><button class="link" data-do="shuffle">Shuffle extras</button></div>
-    <ol class="plan">${plan.items.map((it, i) => { const e = BY_ID[it.id]; return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a>
-      <div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="dose">${it.sets} × ${it.target} <span class="soft" style="font-weight:400">${unit(e)}</span></p></div>
-      <button class="icon" data-do="swap" data-i="${i}" aria-label="Swap ${e.name}" title="Swap">${icon('swap')}</button></li>`; }).join('')}</ol>
-    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section></div>`}`;
-  const f = $('#opts');
-  if (f) f.onchange = e => {
-    if (e.target.name === 'focus') pick = e.target.value; else { cfg().minutes = +e.target.value; save(); }
-    const id = [e.target.name, e.target.value]; makePlan(); render(false);
-    $(`input[name=${id[0]}][value="${id[1]}"]`)?.focus();
-  };
-}
-function swapItem(i) {
-  const it = plan.items[i], e = BY_ID[it.id], used = plan.items.map(x => x.id);
-  const opts = EXERCISES.filter(x => x.group === e.group && L.usable(x, cfg()) && (x.id === e.id || !used.includes(x.id)));
-  dlg.innerHTML = `<div class="head"><h2>Swap ${esc(e.name)}</h2><button class="icon" data-do="close" aria-label="Close">${icon('close')}</button></div>
-    <ul class="plan" style="display:block;margin-top:12px">${opts.map(x => `<li>${figure(x.id)}<div><h3>${x.name}</h3><p class="soft small">${range(x)}</p></div>${x.id === e.id ? '<span class="soft small">Current</span>' : `<button class="btn" data-pick="${x.id}" aria-label="Use ${x.name}">Use</button>`}</li>`).join('')}</ul>`;
-  dlg.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (!b) return; plan.items[i] = { id: b.dataset.pick, sets: it.sets, target: L.target(b.dataset.pick, st().sessions) }; dlg.close(); render(false); };
-  dlg.showModal();
-}
-
-/* ---------- first run / placement ---------- */
-function setup() {
-  const s = cfg(), g = L.activeGroups(s).filter(k => PLACEMENT[k]);
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">Answer from your last honest try. You can move up or down at any time.</p></div>${figure('pushup', { move: true })}</div></section>
-  <form class="wrap" id="place"><section class="sec" style="display:grid;gap:26px">
-    <fieldset><legend>Do you have a pull-up bar?</legend><div class="chips">${chips('bar', [[1, 'Yes'], [0, 'No, floor and furniture only']], s.bar ? 1 : 0)}</div></fieldset>
-    ${g.map(k => { const p = PLACEMENT[k], cur = Math.max(0, p.a.findIndex(a => a[1] === st().levels[k])); return `<fieldset><legend>${p.q}</legend><div class="chips">${chips(k, p.a.map((a, i) => [i, a[0]]), cur)}</div></fieldset>`; }).join('')}
-    <fieldset><legend>Days a week you want to train</legend><div class="chips">${chips('goal', [2, 3, 4, 5, 6].map(n => [n, n]), s.goal)}</div></fieldset>
-    <div><button class="btn solid" style="min-height:56px;font-size:18px">Build my first workout</button><p class="soft small" style="margin-top:12px;max-width:60ch">Stop any exercise that causes sharp pain. If you have an injury or a heart condition, check with a doctor before you start.</p></div>
-  </section></form>`;
-  const f = $('#place'), read = () => { const d = new FormData(f); for (const k of g) st().levels[k] = PLACEMENT[k].a[+d.get(k)][1]; s.goal = +d.get('goal'); s.bar = d.get('bar') === '1'; };
-  f.onchange = e => { if (e.target.name === 'bar') { read(); setup(); animate(); $(`input[name=bar]:checked`).focus(); } };
-  f.onsubmit = e => { e.preventDefault(); read(); st().setup = true; plan = pick = null; save(); location.hash = '#today'; render(); };
-}
 
 /* ---------- progress ---------- */
 let chartId = null, shown = 10;
@@ -84,9 +27,10 @@ function progress() {
     <div><h2 style="margin-bottom:8px">Your ladders</h2><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></div></section>
   ${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set per workout</h2><select id="which" aria-label="Exercise">${used.map(e => `<option value="${e.id}" ${e.id === chartId ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div><svg class="chart" id="chart"></svg></section>` : ''}
   <section class="sec" style="padding-top:0"><div class="head"><h2>History</h2><button class="btn" data-do="add">Add a past workout</button></div>
-  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `Felt: ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(' · ')}</p>` : ''}${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}${x.ex.length ? `<button class="link small" data-do="keep" data-id="${x.id}" aria-label="Save the workout from ${niceDay(x.start)} as a routine">Save as routine</button>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
+  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(entry).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
   const w = $('#which'); if (w) { w.onchange = () => { chartId = w.value; draw(); }; ro.disconnect(); ro.observe($('#chart')); }
 }
+const entry = x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `Felt: ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(' · ')}</p>` : ''}${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}${x.ex.length ? `<button class="link small" data-do="keep" data-id="${x.id}" aria-label="Save the workout from ${niceDay(x.start)} as a routine">Save as routine</button>` : ''}</li>`;
 const goalText = g => `${g} ${g === 1 ? 'day' : 'days'}`;
 const ro = new ResizeObserver(() => draw());
 function draw() {
@@ -123,10 +67,10 @@ function editor(id) {
     const [y, m, d] = $('#ed-date').value.split('-').map(Number);
     const base = new Date(old ? old.start : Date.now()); base.setFullYear(y, m - 1, d); const start = base.getTime();
     const x = { ...old, id: old?.id ?? Date.now(), start, end: old ? start + (old.end - old.start) : start, focus: old?.focus ?? guess(ex), ex, note: $('#ed-note').value.trim() };
-    st().sessions = [...st().sessions.filter(o => o !== old), x].sort((a, b) => a.start - b.start); plan = pick = null; save(); dlg.close(); render(false); toast('Workout saved');
+    st().sessions = [...st().sessions.filter(o => o !== old), x].sort((a, b) => a.start - b.start); app.changed(); save(); dlg.close(); render(false); toast('Workout saved');
   };
   const del = $('#ed-del');
-  if (del) del.onclick = () => { st().sessions = st().sessions.filter(o => o !== old); plan = pick = null; save(); dlg.close(); render(false); toast('Workout deleted', 'Undo', () => { st().sessions = [...st().sessions, old].sort((a, b) => a.start - b.start); plan = pick = null; save(); render(false); }); };
+  if (del) del.onclick = () => { st().sessions = st().sessions.filter(o => o !== old); app.changed(); save(); dlg.close(); render(false); toast('Workout deleted', 'Undo', () => { st().sessions = [...st().sessions, old].sort((a, b) => a.start - b.start); app.changed(); save(); render(false); }); };
   dlg.showModal();
 }
 const toastIn = m => { let p = $('#ed .err'); if (!p) { p = document.createElement('p'); p.className = 'err'; p.setAttribute('role', 'alert'); p.style.color = 'var(--bad)'; $('#ed').append(p); } p.textContent = m; };
@@ -144,22 +88,20 @@ function settings() {
     <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, on this device only. Download a backup before you clear your browser or change phones.</p>
       <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
       <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></div>`;
-  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide']) s[k] = $(`#c-${k}`).checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; plan = pick = null; save(); };
+  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide']) s[k] = $(`#c-${k}`).checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; app.changed(); save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup.');
-    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { S.replace(c); plan = pick = null; render(); toast('Backup restored'); });
+    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { S.replace(c); app.changed(); render(); toast('Backup restored'); });
   };
 }
 /* ---------- actions ---------- */
 Object.assign(act, {
-  start: () => start({ name: `${L.FOCUS[plan.focus]}, ${cfg().minutes} min`, src: `g:${plan.focus}`, focus: plan.focus, items: plan.items, rest: plan.rest }),
-  shuffle: () => { seed++; makePlan(); render(false); }, swap: b => swapItem(+b.dataset.i),
   add: () => editor(), edit: b => editor(+b.dataset.id), older: () => { shown += 20; render(false); },
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)),
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
-  wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. This can’t be undone.', 'Erase', () => { S.reset(); plan = pick = null; location.hash = '#today'; render(); }),
+  wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. This can’t be undone.', 'Erase', () => { S.reset(); app.changed(); location.hash = '#today'; render(); }),
 });
 
 /* ---------- routes ---------- */
@@ -173,15 +115,18 @@ function render(top = true) {
   else if (h === 'workouts') workouts();
   else if (h.startsWith('w-') && workout(h.slice(2))) sec = 'workouts';
   else if (h.startsWith('routine-') && routine(h.slice(8))) sec = 'workouts';
+  else if (h === 'programs') { programs(); sec = 'workouts'; }
+  else if (h.startsWith('program-') && program(h.slice(8))) sec = 'workouts';
   else if (h === 'progress') progress();
   else if (h === 'settings') settings();
-  else { sec = 'today'; today(); }
+  else { sec = 'today'; st().setup ? today() : setup(); }
   if (sec === 'move') sec = 'moves';
   $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['workouts', 'Workouts'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   if (top) scrollTo(0, 0);
   animate();
 }
-app.render = render; app.changed = () => { plan = pick = null; };
+app.render = render; app.changed = forget; app.saved = (ses, a) => tick(ses, a);
+app.dayList = l => `<ul class="log" style="margin-top:8px">${l.map(entry).join('')}</ul>`;
 wakeUp();
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') render(); });
 render();
