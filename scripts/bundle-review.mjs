@@ -1,5 +1,5 @@
 // Rebuilds the copy of the review rules that the evening email function uses.
-// Run after changing js/review.js, js/logic.js or js/exercises.js, then redeploy the function:
+// Run after changing js/review.js, js/logic.js, js/habits.js or js/exercises.js, then redeploy the function:
 //   node scripts/bundle-review.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { EXERCISES } from '../js/exercises.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'rungs-'));
-for (const f of ['review.js', 'logic.js']) copyFileSync(new URL(`../js/${f}`, import.meta.url), join(dir, f));
+for (const f of ['review.js', 'logic.js', 'habits.js']) copyFileSync(new URL(`../js/${f}`, import.meta.url), join(dir, f));
 // The email needs only what decides how sets are counted, not the instructions.
 const slim = EXERCISES.map(({ id, group, hold, side, from }) => ({ id, group, hold, side, from }));
 writeFileSync(join(dir, 'exercises.js'), `export const EXERCISES = ${JSON.stringify(slim)};\nexport const BY_ID = Object.fromEntries(EXERCISES.map(e => [e.id, e]));\nexport const isVariant = e => e.from !== undefined;\nexport const GROUPS = {}, KIT = {}, MUSCLES = {};\n`);

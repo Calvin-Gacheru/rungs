@@ -7,6 +7,7 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Six programs** on a real calendar, from a 30-day foundation to the 12-week Lean 2027. Pause, restart or move a missed day; missing one never resets anything. Reminders come as a calendar file.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **Daily review and weekly summary:** push-ups, pull-ups, squats, abs and conditioning, against weekly goals. Send it to yourself, or add an evening reminder to Google Calendar.
+- **Habits:** a ring for each habit, filled with a tap. Once or several times a day, every day or a few days a week, with streaks and a calendar to fix past days. A saved workout ticks its own habit.
 - **Offline:** works without a connection and installs to your phone's home screen.
 - **Private:** the app opens only after the owner signs in, and then works offline. Workouts are saved in the browser and in the owner's account, which keeps two devices in step and can email the review each evening. Nothing is sent anywhere before sign-in. You can also download a backup in Settings. See [docs/sync.md](docs/sync.md).
 
@@ -47,10 +48,11 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
 | `start.js`, `setup.js`, `today.js` | First-run questions and the Today screen |
 | `review.js`, `daily.js` | The daily review: its numbers and text, and its screen |
+| `habits.js`, `rings.js` | Habit rules (streaks, combining two devices), and the Habits screen |
 | `lock.js`, `account.js`, `sync.js` | The sign-in screen, the account, and how two devices are combined |
 | `store.js` | Saving to the browser |
 
-Files with rules in them (`logic`, `plan`, `stats`, `start`, `timers`, `workouts`) don't touch the page, so `npm test` can check them.
+Files with rules in them (`logic`, `habits`, `plan`, `stats`, `start`, `timers`, `workouts`) don't touch the page, so `npm test` can check them.
 
 **Add an exercise.** Add an `x(...)` line in `exercises.js`, in ladder order within its group, then add `clips/<id>.webp` (300 px still) and `clips/<id>.mp4` (480 px loop). `tools/athlete` draws them. If you change an existing clip, raise `CLIPS` in `sw.js`.
 

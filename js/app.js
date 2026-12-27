@@ -11,6 +11,8 @@ import { setup, SAFETY } from './setup.js';
 import { workouts, workout, routine } from './browse.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { stopCharts } from './charts.js';
+import { habits } from './rings.js';
+import { swapIn } from './habits.js';
 import { review } from './daily.js';
 import { test, stopTest } from './body.js';
 import { canBuzz, canStayAwake } from './sound.js';
@@ -33,7 +35,7 @@ function settings() {
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup. Choose the .json file you downloaded from Settings.');
-    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { const old = st(); S.replace(c); app.changed(); render(); toast('Backup restored', 'Undo', () => { S.replace(old); app.changed(); render(); }); });
+    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { const old = st(); S.replace(swapIn(c, Date.now(), old)); app.changed(); render(); toast('Backup restored', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); });
   };
 }
 /* ---------- actions ---------- */
@@ -42,7 +44,7 @@ Object.assign(act, {
   noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { st().setup = true; save(); location.hash = '#today'; render(); },
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
-  wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings will be deleted, here and in your account. Download a backup first if you might want them.', 'Erase', () => { const old = st(); S.reset(); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(old); app.changed(); render(); }); }),
+  wipe: () => confirmBox('Erase everything?', 'All workouts, habits, rungs and settings will be deleted, here and in your account. Download a backup first if you might want them.', 'Erase', () => { const old = st(); S.reset(); S.replace(swapIn(st(), Date.now(), old)); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); }),
 });
 
 /* ---------- routes ---------- */
@@ -61,10 +63,11 @@ function render(top = true) {
   else if (h === 'review') { review(top); sec = 'progress'; }
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9));
+  else if (h === 'habits') habits();
   else if (h === 'settings') settings();
   else { sec = 'today'; st().setup ? today() : setup(); }
   if (sec === 'move') sec = 'moves';
-  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['workouts', 'Workouts'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
+  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['habits', 'Habits'], ['workouts', 'Workouts'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" class="n-${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   document.title = `${$('h1', main)?.textContent || 'Today'} · Rungs`;
   if (top) scrollTo(0, 0);
   animate();

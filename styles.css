@@ -180,3 +180,19 @@ label.f{display:grid;gap:6px;font-weight:700}label.f>*{font-weight:400;width:100
 
 /* daily review */
 .stats.areas{grid-template-columns:repeat(2,1fr);padding-block:20px}.areas small{font-size:.45em}@media(min-width:760px){.stats.areas{grid-template-columns:repeat(5,1fr)}}.num{font-variant-numeric:tabular-nums;text-align:right}.btn:disabled{opacity:.45;cursor:default}
+
+/* habits: the whole screen is court blue, one ring for each habit */
+@media(max-width:759px){#nav .n-settings{display:none}}
+.gear{display:inline-flex;align-items:center;gap:8px;text-decoration:none}.gear svg{width:20px;height:20px}
+.rings{min-height:calc(100dvh - 78px - env(safe-area-inset-bottom));padding-block:28px}.rings .head{align-items:flex-start;flex-wrap:nowrap}.rings #hsum{margin-top:6px;color:#dbe4ff}
+.rings .add{width:48px;height:48px;background:var(--ball);color:#0c1738}.rings .add:hover{background:#fff}.rings .add svg{stroke-width:3}
+.rings ul{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 12px;margin-top:24px}@media(min-width:760px){.rings ul{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:30px 20px}}
+.rings li{display:grid;justify-items:center;align-content:start;gap:4px}
+.ring{position:relative;width:min(124px,100%);aspect-ratio:1;border:0;border-radius:50%;background:none;color:#fff;padding:0;display:grid;place-items:center;transition:scale .12s;-webkit-tap-highlight-color:transparent}.ring:active{scale:.94}
+.ring>svg:first-child{position:absolute;inset:0;width:100%;height:100%}.ring circle{fill:none;stroke-width:10}.ring .track{stroke:var(--court-deep);transition:fill .3s,stroke .3s}.ring .fill{stroke:var(--ball);stroke-linecap:round;transition:stroke-dasharray .35s ease-out}
+.ring .i{position:relative;width:48px;height:48px;stroke-width:1.7}.full .ring{color:#0c1738}.full .ring .track{fill:var(--ball);stroke:var(--ball)}
+.rings .name{border:0;background:none;color:#fff;border-radius:10px;padding:4px 8px;min-height:48px;max-width:100%;line-height:1.25;display:grid;justify-items:center;align-content:start}.rings .name:hover b{text-decoration:underline}.rings .name b{overflow-wrap:anywhere}.rings .how{font-size:14px;color:#dbe4ff}
+.tipline{margin-top:26px;font-size:14px;color:#dbe4ff;text-align:center}
+.tiles.three{grid-template-columns:repeat(3,1fr)}.month .part{box-shadow:inset 0 0 0 2px var(--data)}.month .on.today{outline-offset:2px}
+.pics span{width:52px;padding:0}.pics svg{width:26px;height:26px}
+body:has(.rings){background:var(--court)}
