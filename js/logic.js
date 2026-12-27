@@ -1,4 +1,5 @@
 // Pure rules: no DOM, no storage. Tested in test/logic.test.js.
+import { cleanRoutine, W_BY_ID } from './workouts.js';
 import { EXERCISES, BY_ID, GROUPS, KIT, MUSCLES, isVariant } from './exercises.js';
 
 export const FOCUS = { full: 'Full body', push: 'Push', pull: 'Pull', legs: 'Legs', abs: 'Abs' };
@@ -147,8 +148,10 @@ export function clean(raw, defaults) {
     ...(Number.isInteger(x.rounds) && x.rounds > 0 && x.rounds < 1000 && { rounds: x.rounds }), ...(x.light === true && { light: true }),
     ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round), ...(['sec', 'rep'].includes(e.by) && { by: e.by }) })).filter(e => e.sets.length),
   })).filter(x => x.ex.length || x.mode === 'walk').sort((a, b) => a.start - b.start);
-  return { v: 1, setup: true, levels, sessions, active: null, settings: {
+  const list = (v, f, n = 200) => (Array.isArray(v) ? v.map(f).filter(Boolean).slice(0, n) : []);
+  return { v: 1, setup: true, levels, sessions, active: null,
+    favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), settings: {
     kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],
     bar: typeof s.bar === 'boolean' ? s.bar : D.bar, ...Object.fromEntries(['sound', 'voice', 'vibrate', 'awake', 'guide'].map(k => [k, typeof s[k] === 'boolean' ? s[k] : D[k] ?? true])),
-    rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes) } };
+    rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes), level: num(s.level, 0, 2, D.level ?? 1) } };
 }

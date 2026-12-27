@@ -5,6 +5,7 @@ import { figure, animate } from './figure.js';
 import { moves, move } from './library.js';
 import { start, player, stopPlayer, wakeUp, exList } from './player.js';
 import { timer } from './builder.js';
+import { workouts, workout, routine } from './browse.js';
 import { canBuzz, canStayAwake } from './sound.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
 
@@ -36,8 +37,7 @@ function today() {
     <ol class="plan">${plan.items.map((it, i) => { const e = BY_ID[it.id]; return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a>
       <div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="dose">${it.sets} × ${it.target} <span class="soft" style="font-weight:400">${unit(e)}</span></p></div>
       <button class="icon" data-do="swap" data-i="${i}" aria-label="Swap ${e.name}" title="Swap">${icon('swap')}</button></li>`; }).join('')}</ol>
-    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section>
-  <section class="sec" style="padding-top:0"><h2>Against the clock</h2><p class="soft">Circuit, Tabata, EMOM or AMRAP, with any exercises you like.</p><p style="margin-top:12px"><a class="btn" style="text-decoration:none;color:inherit;display:inline-block" href="#timer">Set up a timed workout</a></p></section></div>`}`;
+    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section></div>`}`;
   const f = $('#opts');
   if (f) f.onchange = e => {
     if (e.target.name === 'focus') pick = e.target.value; else { cfg().minutes = +e.target.value; save(); }
@@ -84,7 +84,7 @@ function progress() {
     <div><h2 style="margin-bottom:8px">Your ladders</h2><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></div></section>
   ${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set per workout</h2><select id="which" aria-label="Exercise">${used.map(e => `<option value="${e.id}" ${e.id === chartId ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div><svg class="chart" id="chart"></svg></section>` : ''}
   <section class="sec" style="padding-top:0"><div class="head"><h2>History</h2><button class="btn" data-do="add">Add a past workout</button></div>
-  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `Felt: ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(' · ')}</p>` : ''}${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
+  ${ss.length ? `<ul class="log">${[...ss].reverse().slice(0, shown).map(x => `<li><div class="head"><h3>${niceDay(x.start)} · ${L.AREAS[x.focus]}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `Felt: ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(' · ')}</p>` : ''}${exList(x)}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}${x.ex.length ? `<button class="link small" data-do="keep" data-id="${x.id}" aria-label="Save the workout from ${niceDay(x.start)} as a routine">Save as routine</button>` : ''}</li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : '<div class="empty"><h3>No workouts yet</h3><p>Finish one and it shows up here with your sets, bests and streak.</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>'}</section></div>`;
   const w = $('#which'); if (w) { w.onchange = () => { chartId = w.value; draw(); }; ro.disconnect(); ro.observe($('#chart')); }
 }
 const goalText = g => `${g} ${g === 1 ? 'day' : 'days'}`;
@@ -153,7 +153,7 @@ function settings() {
 }
 /* ---------- actions ---------- */
 Object.assign(act, {
-  start: () => start({ name: `${L.FOCUS[plan.focus]}, ${cfg().minutes} min`, focus: plan.focus, items: plan.items, rest: plan.rest }),
+  start: () => start({ name: `${L.FOCUS[plan.focus]}, ${cfg().minutes} min`, src: `g:${plan.focus}`, focus: plan.focus, items: plan.items, rest: plan.rest }),
   shuffle: () => { seed++; makePlan(); render(false); }, swap: b => swapItem(+b.dataset.i),
   add: () => editor(), edit: b => editor(+b.dataset.id), older: () => { shown += 20; render(false); },
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)),
@@ -169,12 +169,15 @@ function render(top = true) {
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) move(h.slice(5));
   else if (sec === 'moves') moves(h.slice(6));
   else if (h === 'workout') player();
-  else if (h === 'timer') { timer(); sec = 'today'; }
+  else if (h === 'timer') { timer(); sec = 'workouts'; }
+  else if (h === 'workouts') workouts();
+  else if (h.startsWith('w-') && workout(h.slice(2))) sec = 'workouts';
+  else if (h.startsWith('routine-') && routine(h.slice(8))) sec = 'workouts';
   else if (h === 'progress') progress();
   else if (h === 'settings') settings();
   else { sec = 'today'; today(); }
   if (sec === 'move') sec = 'moves';
-  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
+  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['workouts', 'Workouts'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   if (top) scrollTo(0, 0);
   animate();
 }
