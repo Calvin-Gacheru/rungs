@@ -6,19 +6,23 @@ import { muscleMap } from './muscles.js';
 import { exList } from './player.js';
 import { chart, mount } from './charts.js';
 import { bodyLog, burned } from './body.js';
+import { photos, photoDue } from './photos.js';
+import { weekGoals } from './daily.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options, sheet, saveFile, toast, save, act, app } from './ui.js';
 
-const TABS = [['', 'Overview'], ['strength', 'Strength'], ['goals', 'Goals'], ['history', 'History']];
+const TABS = [['', 'Overview'], ['strength', 'Strength'], ['goals', 'Goals'], ['history', 'History'], ['photos', 'Photos']];
 let kind = 'week', back = 0, month = 0, chartId = null, shown = 10, allBests = false;
 const num = n => (+n.toFixed(1)).toLocaleString(), blank = (h, p) => `<div class="empty"><h3>${h}</h3><p>${p}</p><a class="btn solid" style="text-decoration:none" href="#today">Go to today’s workout</a></div>`;
 
-export function progress(tab = '') {
+export function progress(tab = '', top) {
+  if (top) { back = 0; month = 0; }
   if (!TABS.some(t => t[0] === tab)) tab = '';
   const ss = st().sessions, now = Date.now(), s = cfg();
   main.innerHTML = `<section class="court"><div class="wrap"><div class="head" style="padding-top:28px"><h1>Progress</h1><a class="btn gear" href="#settings">${icon('settings')}Settings</a></div><dl class="stats">
     <div><dt>of ${plural(s.goal, 'day')} this week</dt><dd class="big">${L.daysIn(ss, L.weekStart(now), now + 1)}</dd></div><div><dt>weeks on goal in a row</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts in total</dt><dd class="big">${ss.length}</dd></div></dl>
     <nav class="subnav" aria-label="Progress pages">${TABS.map(([k, t]) => `<a href="#progress${k && `-${k}`}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div></section><div class="wrap" id="page"></div>`;
-  ({ '': overview, strength, goals, history })[tab](ss, now, s);
+  ({ '': overview, strength, goals, history, photos })[tab](ss, now, s);
+  $('.subnav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 /* ---------- overview ---------- */
 function overview(ss, now) {
@@ -26,10 +30,11 @@ function overview(ss, now) {
   const M = new Date(now); M.setDate(1); M.setMonth(M.getMonth() + month); const y = M.getFullYear(), m = M.getMonth(), lead = (new Date(y, m, 1).getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate(), by = {};
   for (const x of ss) (by[L.dayKey(x.start)] ??= []).push(x);
   const move = (act, d, off, label) => `<button class="icon" data-do="${act}" data-d="${d}" ${off ? 'disabled' : ''} aria-label="${label}">${icon(d < 0 ? 'left' : 'right')}</button>`;
-  page.innerHTML = `<section class="sec"><div class="head"><h2>Summary</h2><fieldset id="kind"><legend class="sr">Period</legend><div class="chips">${chips('kind', [['week', 'Week'], ['month', 'Month']], kind)}</div></fieldset></div>
-    <dl class="tiles">${['workouts', 'minutes', 'sets', 'reps'].map(k => `<div><dt>${k[0].toUpperCase() + k.slice(1)}</dt><dd>${num(sum.now[k])}</dd><dd class="soft small">${num(sum.before[k])} last ${kind}</dd></div>`).join('')}${kcal ? `<div><dt>Calories (estimate)</dt><dd>${num(kcal)}</dd><dd class="soft small">From type, time and weight</dd></div>` : ''}</dl><a class="promo" href="#review"><strong>Daily review</strong><span>Today, this week and your weekly goals</span>${icon('right')}</a></section>
-  <section class="sec" style="padding-top:0"><div class="head"><h2>Sets by muscle</h2><div class="stepper">${move('mweek', -1, !ss.some(x => x.start < from), 'Week before')}<span aria-live="polite">${back ? `${niceDay(from).replace(/^\S+ /, '')} week` : 'This week'}</span>${move('mweek', 1, !back, 'Week after')}</div></div>
+  page.innerHTML = `<section class="sec"><div class="head"><h2>${back ? (back === 1 ? 'Last week' : `${back} weeks ago`) : 'This week'}</h2><div class="stepper">${move('mweek', -1, !ss.some(x => x.start < from), 'Week before')}${move('mweek', 1, !back, 'Week after')}</div></div>${weekGoals(from, now)}</section>
+  <section class="sec" style="padding-top:0"><h2>Sets by muscle</h2>
     ${load.length ? `<div class="vol"><div>${muscleMap(Object.fromEntries(load.map(([k, v]) => [k, v / top])), 'Muscles trained this week, darker for more sets')}</div><ul class="bars">${load.map(([k, v]) => `<li><span>${MUSCLES[k]}</span><i><b style="width:${v / top * 100}%"></b></i><strong>${num(v)}</strong></li>`).join('')}</ul></div><p class="soft small" style="margin-top:12px">A main muscle counts 1 per set and a helping muscle counts half.${rest.length ? ` Not trained: ${rest.map(k => MUSCLES[k].toLowerCase()).join(', ')}.` : ''}</p>` : blank('Nothing trained in this week', 'Finish a workout and each muscle’s sets add up here.')}</section>
+  <section class="sec" style="padding-top:0"><div class="head"><h2>Summary</h2><fieldset id="kind"><legend class="sr">Period</legend><div class="chips">${chips('kind', [['week', 'Week'], ['month', 'Month']], kind)}</div></fieldset></div>
+    <dl class="tiles">${['workouts', 'minutes', 'sets', 'reps'].map(k => `<div><dt>${k[0].toUpperCase() + k.slice(1)}</dt><dd>${num(sum.now[k])}</dd><dd class="soft small">${num(sum.before[k])} last ${kind}</dd></div>`).join('')}${kcal ? `<div><dt>Calories (estimate)</dt><dd>${num(kcal)}</dd><dd class="soft small">From type, time and weight</dd></div>` : ''}</dl></section>
   <section class="sec" style="padding-top:0"><div class="head"><h2>${M.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><div class="stepper">${move('mmonth', -1, !ss.some(x => x.start < new Date(y, m, 1).getTime()), 'Month before')}${move('mmonth', 1, month >= 0, 'Month after')}</div></div>
     <div class="month"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${'<i></i>'.repeat(lead)}${Array.from({ length: len }, (_, i) => { const d = new Date(y, m, i + 1), k = L.dayKey(d), l = by[k]; return `<button data-do="day" data-day="${k}" class="${l ? 'on' : ''} ${k === L.dayKey(now) ? 'today' : ''}" ${d > now ? 'disabled' : ''} aria-label="${niceDay(d)}: ${l ? plural(l.length, 'workout') : 'no workout'}">${i + 1}</button>`; }).join('')}</div></section>`;
   $('#kind').onchange = e => { kind = e.target.value; app.render(false); $('#kind input:checked').focus(); };
@@ -76,6 +81,7 @@ export function notices() {
   const ss = st().sessions, due = N.testIn(ss, Date.now()), out = [];
   if (N.backupDue(st())) out.push(`<div class="note"><p><strong>Time to back up.</strong> Your ${plural(ss.length, 'workout')} aren’t in a backup file yet.</p><div class="row"><button class="btn" data-do="export">Download backup</button><button class="link" data-do="nobackup">Not now</button></div></div>`);
   if (due !== null && due <= 0) out.push('<div class="note"><p><strong>Your fitness test is due.</strong> Ten minutes, best done fresh.</p><a class="btn" style="text-decoration:none" href="#test">Take the test</a></div>');
+  if (photoDue()) out.push('<div class="note"><p><strong>Time for a progress photo.</strong> It’s been a month since the last one.</p><a class="btn" style="text-decoration:none" href="#progress-photos">Add a photo</a></div>');
   return out.length ? `<section class="sec" style="padding-bottom:0">${out.join('')}</section>` : '';
 }
 // Shown on the summary after a workout: achievements and goals that this workout reached.

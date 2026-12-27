@@ -48,6 +48,12 @@ export function stats(h, today, trained) {
 }
 export const summary = (habits, k, trained) => { const done = habits.filter(h => isDone(h, k, trained)), open = habits.filter(h => isOpen(h, k, trained)); return { done, open, of: done.length + open.length }; };
 
+// The server runs on UTC, so shift times to read as the person's own clock.
+export function wallTime(t, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(x => [x.type, +x.value]));
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second).getTime();
+}
+
 /* ---------- saved data ---------- */
 const int = (v, a, b, d) => (Number.isInteger(v) && v >= a && v <= b ? v : d);
 export function cleanHabit(h) {

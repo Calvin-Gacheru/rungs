@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createECDH, createHmac, createDecipheriv, verify, createPublicKey, randomBytes } from 'node:crypto';
+import * as M from '../js/remind.js';
+import * as P from '../supabase/functions/reminders/push.js';
+
+const sun = new Date(2026, 11, 27, 18).getTime(), mon = new Date(2026, 11, 28, 18).getTime(), h = (id, name, log = {}) => ({ id, name, icon: 'check', goal: 1, per: 7, log, at: {} });
+test('the training reminder keeps quiet on rest days, when paused and after training', () => {
+  const d = { settings: { days: [0, 2, 4] } };
+  assert.equal(M.train(d, [], sun), null); assert.equal(M.train(d, [], mon).title, 'Time to train'); assert.equal(M.train(d, [{ start: mon - 36e5 }], mon), null);
+  assert.equal(M.train({ program: { days: [0], paused: '2026-12-20', moved: {} } }, [], mon), null); assert.equal(M.train({ program: { days: [0], from: '2027-01-04', moved: {} } }, [], mon), null);
+  assert.ok(M.train({ program: { days: [0], moved: { '0-1': '2026-12-27' } } }, [], sun)); assert.ok(M.train({}, [], sun));
+});
+test('the habit reminder names what’s left, and says nothing when all is done', () => {
+  const k = '2026-12-27';
+  assert.equal(M.habits({ habits: [h(1, 'Water', { [k]: 1 })] }, [], sun), null); assert.equal(M.habits(null, [], sun), null);
+  assert.deepEqual([M.habits({ habits: [h(1, 'Water'), h(2, 'Read', { [k]: 1 })] }, [], sun)].map(m => [m.title, m.body])[0], ['One habit left today', 'Water.']);
+  assert.equal(M.habits({ habits: ['A', 'B', 'C'].map((n, i) => h(i + 1, n)) }, [], sun).body, 'A, B and C.');
+  assert.equal(M.habits({ habits: ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => h(i + 1, n)) }, [], sun).body, 'A, B, C, D and 2 more.');
+});
+test('a phone can read the message, and check who sent it', async () => {
+  const ua = createECDH('prime256v1'); ua.generateKeys(); const auth = randomBytes(16), u = b => b.toString('base64url');
+  const box = Buffer.from(await P.seal('{"title":"Hé"}', u(ua.getPublicKey()), u(auth))), mac = (k, d) => createHmac('sha256', k).update(d).digest();
+  const salt = box.subarray(0, 16), pub = box.subarray(21, 86); assert.equal(box.readUInt32BE(16), 4096); assert.equal(box[20], 65);
+  const ikm = mac(mac(auth, ua.computeSecret(pub)), Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), pub, Buffer.from([1])])), prk = mac(salt, ikm);
+  const key = mac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01')).subarray(0, 16), iv = mac(prk, Buffer.from('Content-Encoding: nonce\0\x01')).subarray(0, 12), c = box.subarray(86), d = createDecipheriv('aes-128-gcm', key, iv); d.setAuthTag(c.subarray(-16));
+  assert.equal(Buffer.concat([d.update(c.subarray(0, -16)), d.final()]).toString(), '{"title":"Hé"}\x02');
+  const keys = await P.newKeys(), v = await P.vapid('https://web.push.apple.com/abc', keys, 'https://x/', 1e12), [, t, k] = /^vapid t=(.+), k=(.+)$/.exec(v), [a, b, s] = t.split('.'), { d: _, ...open } = keys.jwk;
+  assert.equal(k, keys.pub); assert.equal(JSON.parse(Buffer.from(b, 'base64url')).aud, 'https://web.push.apple.com');
+  assert.ok(verify('sha256', Buffer.from(`${a}.${b}`), { key: createPublicKey({ key: { kty: open.kty, crv: open.crv, x: open.x, y: open.y }, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
+});
+test('the reminder function’s bundled copy matches the app', async () => {
+  const B = await import('../supabase/functions/reminders/lib.js'), d = { habits: [h(1, 'Water'), h(2, 'Read')] };
+  assert.deepEqual(B.habits(d, [], sun), M.habits(d, [], sun)); assert.deepEqual(B.train(d, [], mon), M.train(d, [], mon)); assert.equal(typeof B.wallTime(sun, 'Africa/Nairobi'), 'number');
+});

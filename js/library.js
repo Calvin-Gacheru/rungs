@@ -7,7 +7,9 @@ import { $, main, st, cfg, esc, unit, range, LINES, options, plural, act, app, s
 
 export const DIFF = ['', 'Easy', 'Moderate', 'Challenging', 'Hard', 'Very hard'];
 export const kitText = kit => (kit.length ? kit.map(k => KIT[k]).join(', ') : 'No kit');
-let tab = 'push';
+// Workouts and exercises share one tab, with this switch at the top of both.
+export const SWITCH = on => `<nav class="switch" aria-label="Workouts and exercises">${[['workouts', 'Workouts'], ['moves', 'Exercises']].map(([k, t]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+let tab = 'push', opened = false;
 const find = { q: '', muscle: '', kit: '', level: '' };
 const card = e => `<a href="#move-${e.id}">${figure(e.id)}<h3 style="margin-top:8px">${e.name}</h3><p class="soft small">${range(e)}${L.usable(e, cfg()) ? '' : ` · needs ${kitText(L.missing(e, cfg())).toLowerCase()}`}</p></a>`;
 
@@ -23,14 +25,15 @@ function results() {
   return `<div class="head" style="margin-bottom:14px"><p class="soft" role="status">${plural(hits.length, 'exercise')} found</p><button class="link" data-do="clearfind">Clear search and filters</button></div>
     ${hits.length ? `<div class="cards">${hits.map(card).join('')}</div>` : '<div class="empty"><h3>Nothing matches</h3><p>Try a shorter word, or clear a filter.</p></div>'}`;
 }
-const paint = () => { $('#found').innerHTML = Object.values(find).some(Boolean) ? results() : groupView(); $('#found .tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); };
+act.mfilter = b => { opened = !opened; $('#mmore').hidden = !opened; b.setAttribute('aria-expanded', opened); };
+const paint = () => { const on = ['muscle', 'kit', 'level'].filter(k => find[k]).length; $('#mn').textContent = on ? ` (${on})` : ''; $('#found').innerHTML = Object.values(find).some(Boolean) ? results() : groupView(); $('#found .tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); };
 export function moves(group) {
   if (GROUPS[group]) tab = group;
-  main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:18px"><h1>Exercises</h1>
-    <form id="find" class="find" role="search"><input type="search" name="q" placeholder="Search ${EXERCISES.length} exercises" aria-label="Search exercises" value="${esc(find.q)}" autocomplete="off">
-    <select name="muscle" aria-label="Muscle">${options([['', 'Muscle'], ...Object.entries(MUSCLES)], find.muscle)}</select>
+  main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:18px"><h1>Exercises</h1>${SWITCH('moves')}
+    <form id="find" role="search"><div class="bar1"><input type="search" name="q" placeholder="Search ${EXERCISES.length} exercises" aria-label="Search exercises" value="${esc(find.q)}" autocomplete="off"><button type="button" class="btn" data-do="mfilter" aria-expanded="${opened}" aria-controls="mmore">Filter<span id="mn"></span></button></div>
+    <div id="mmore" class="find" ${opened ? '' : 'hidden'}><select name="muscle" aria-label="Muscle">${options([['', 'Muscle'], ...Object.entries(MUSCLES)], find.muscle)}</select>
     <select name="kit" aria-label="Kit">${options([['', 'Kit'], ['none', 'No kit'], ['mine', 'Kit I have'], ...Object.entries(KIT)], find.kit)}</select>
-    <select name="level" aria-label="Difficulty">${options([['', 'Difficulty'], ...DIFF.slice(1).map((d, i) => [i + 1, d])], find.level)}</select></form></section><div id="found" style="padding-bottom:30px"></div></div>`;
+    <select name="level" aria-label="Difficulty">${options([['', 'Difficulty'], ...DIFF.slice(1).map((d, i) => [i + 1, d])], find.level)}</select></div></form></section><div id="found" style="padding-bottom:30px"></div></div>`;
   const f = $('#find'); f.onsubmit = e => e.preventDefault();
   f.oninput = () => { Object.assign(find, Object.fromEntries(new FormData(f))); paint(); };
   paint();

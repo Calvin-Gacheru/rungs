@@ -6,14 +6,14 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']);g=b.new_page();g.on('pageerror',lambda e:print('ERR',e))
     g.goto(f'http://localhost:{port}/ink.html?w=480');g.wait_for_function("document.title=='ok'",timeout=90000)
+    os.makedirs('film4/dark',exist_ok=True);enc=lambda out:subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','image2pipe','-framerate',str(FPS),'-i','-','-c:v','libx264','-preset','slow','-crf','25','-pix_fmt','yuv420p','-movflags','+faststart',out],stdin=-1)
     for id in ids:
-      out=f'film/{id}.mp4'
-      if os.path.exists(out): continue
-      n=max(8,round(g.evaluate('i=>len(i)',id)/1000*FPS))
-      f=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','image2pipe','-framerate',str(FPS),'-i','-','-c:v','libx264','-preset','slow','-crf','25','-pix_fmt','yuv420p','-movflags','+faststart','film/_'+id+'.mp4'],stdin=-1)
+      if os.path.exists(f'film4/dark/{id}.mp4'): continue
+      n=max(8,round(g.evaluate('i=>len(i)',id)/1000*FPS));D=['film4/','film4/dark/'];fs=[enc(d+'_'+id+'.mp4') for d in D]
       for k in range(n):
-        j=base64.b64decode(g.evaluate('([i,t])=>shot(i,t)',[id,k/n]).split(',')[1])
-        if k==0: open(f'film/{id}.jpg','wb').write(j)
-        f.stdin.write(j)
-      f.stdin.close();f.wait();os.rename('film/_'+id+'.mp4',out);print(id,n,os.path.getsize(out)//1024,'KB',flush=True)
+        for d,f,u in zip(D,fs,g.evaluate('([i,t])=>shot(i,t)',[id,k/n])):
+          j=base64.b64decode(u.split(',')[1]);f.stdin.write(j)
+          if k==0: open(d+id+'.jpg','wb').write(j)
+      for d,f in zip(D,fs): f.stdin.close();f.wait();os.rename(d+'_'+id+'.mp4',d+id+'.mp4')
+      print(id,n,[os.path.getsize(d+id+'.mp4')//1024 for d in D],flush=True)
 finally: s.kill()

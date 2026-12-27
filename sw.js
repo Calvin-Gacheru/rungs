@@ -1,8 +1,8 @@
 // Network first, so a new deploy shows up at once; the saved copy is used when offline.
-const CACHE = 'rungs-16';
-const CLIPS = 'rungs-clips-1'; // raise the number whenever a file in clips/ changes
+const CACHE = 'rungs-17';
+const CLIPS = 'rungs-clips-2'; // raise the number whenever a file in clips/ changes
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'fonts/archivo.woff2', 'icons/icon.svg', 'icons/icon-192.png',
-  'js/app.js', 'js/exercises.js', 'js/logic.js', 'js/store.js', 'js/figure.js', 'js/ui.js', 'js/library.js', 'js/muscles.js', 'js/timers.js', 'js/sound.js', 'js/player.js', 'js/builder.js', 'js/workouts.js', 'js/browse.js', 'js/programs.js', 'js/plan.js', 'js/plans.js', 'js/today.js', 'js/setup.js', 'js/start.js', 'js/daily.js', 'js/habits.js', 'js/rings.js', 'js/review.js', 'js/sync.js', 'js/account.js?v=4', 'js/lock.js?v=4', 'vendor/supabase-2.120.0.js', 'js/stats.js', 'js/charts.js', 'js/progress.js', 'js/body.js'];
+  'js/app.js', 'js/exercises.js', 'js/logic.js', 'js/store.js', 'js/figure.js', 'js/ui.js', 'js/library.js', 'js/muscles.js', 'js/timers.js', 'js/sound.js', 'js/player.js', 'js/builder.js', 'js/workouts.js', 'js/browse.js', 'js/programs.js', 'js/plan.js', 'js/plans.js', 'js/today.js', 'js/setup.js', 'js/start.js', 'js/daily.js', 'js/habits.js', 'js/rings.js', 'js/review.js', 'js/remind.js', 'js/phone.js', 'js/party.js', 'js/photos.js', 'js/sync.js', 'js/account.js?v=5', 'js/lock.js?v=5', 'vendor/supabase-2.120.0.js', 'js/stats.js', 'js/charts.js', 'js/progress.js', 'js/body.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rungs-') && k !== CACHE && k !== CLIPS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // Clips never change under the same cache name, so the saved copy is used first. Phones ask for video in pieces, and Safari insists on getting pieces back.
@@ -19,9 +19,18 @@ self.addEventListener('message', e => {
   if (!Array.isArray(e.data?.clips)) return;
   e.waitUntil((async () => { const box = await caches.open(CLIPS), have = new Set((await box.keys()).map(r => new URL(r.url).pathname)); for (const f of e.data.clips) { const u = new URL(f, self.registration.scope); if (have.has(u.pathname)) continue; try { const r = await fetch(u.href); if (r.ok) await box.put(u.href, r); } catch { return; } } })());
 });
+// Phone reminders. Tapping one opens the right screen, in the open app if there is one.
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || 'Rungs', { body: m.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: m.tag || 'rungs', data: { url: /^#[a-z]+$/.test(m.url) ? m.url : '#today' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const url = new URL(e.notification.data?.url || '#today', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async l => { const w = l.find(c => c.url.startsWith(self.registration.scope)); if (!w) return self.clients.openWindow(url); w.postMessage({ go: url.split('#')[1] }); return w.focus(); }));
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  if (/\/clips\/[\w-]+\.(mp4|webp)$/.test(new URL(e.request.url).pathname)) { e.respondWith(clip(e.request).catch(() => Response.error())); return; }
+  if (/\/clips\/(dark\/)?[\w-]+\.(mp4|webp)$/.test(new URL(e.request.url).pathname)) { e.respondWith(clip(e.request).catch(() => Response.error())); return; }
   // no-cache: always ask the server, so files from two versions never mix.
   e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }

@@ -9,11 +9,7 @@ export const amount = a => [a.reps && plural(a.reps, 'rep'), a.secs && `${a.secs
 export const unitOf = g => UNITS.find(u => g?.[u]);
 const day = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-// The server runs on UTC, so shift times to read as the person's own clock.
-export function wallTime(t, tz) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(x => [x.type, +x.value]));
-  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second).getTime();
-}
+export { wallTime } from './habits.js';
 export function build(all, levels, now, saved) {
   // Skip exercises this copy doesn't know yet, so a newer app can't break an older email function.
   const sessions = all.map(x => ({ ...x, ex: x.ex.filter(e => BY_ID[e.id] && Array.isArray(e.sets) && e.sets.every(Number.isFinite)) })).filter(x => x.ex.length || x.mode === 'walk');

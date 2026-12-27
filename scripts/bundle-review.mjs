@@ -16,6 +16,10 @@ writeFileSync(join(dir, 'exercises.js'), `export const EXERCISES = ${JSON.string
 writeFileSync(join(dir, 'workouts.js'), 'export const cleanRoutine = null, W_BY_ID = {};\n');
 writeFileSync(join(dir, 'plan.js'), 'export const cleanProgram = null;\n');
 writeFileSync(join(dir, 'stats.js'), 'export const GOALS = [], cleanGoal = null, cleanBody = null;\n');
-const out = new URL('../supabase/functions/evening-review/lib.js', import.meta.url).pathname;
-execFileSync('npx', ['-y', 'esbuild@0.25.0', join(dir, 'review.js'), '--bundle', '--format=esm', '--minify', '--charset=utf8', '--banner:js=// Built by scripts/bundle-review.mjs. Do not edit.', `--outfile=${out}`], { stdio: 'inherit' });
+const bundle = (from, to) => execFileSync('npx', ['-y', 'esbuild@0.25.0', join(dir, from), '--bundle', '--format=esm', '--minify', '--charset=utf8', '--banner:js=// Built by scripts/bundle-review.mjs. Do not edit.', `--outfile=${new URL(`../supabase/functions/${to}/lib.js`, import.meta.url).pathname}`], { stdio: 'inherit' });
+bundle('review.js', 'evening-review');
+// The phone reminders need far less: the habit rules, the messages and the clock.
+copyFileSync(new URL('../js/remind.js', import.meta.url), join(dir, 'remind.js'));
+writeFileSync(join(dir, 'reminders.js'), "export * from './remind.js';\nexport { wallTime } from './habits.js';\n");
+bundle('reminders.js', 'reminders');
 rmSync(dir, { recursive: true });

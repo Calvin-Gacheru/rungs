@@ -3,7 +3,7 @@
 // Sets, rounds and rest are worked out from the minutes, so the label is the real length (warm-up and cool-down are extra).
 // Add ":12" after an exercise to fix its reps or seconds.
 import { BY_ID, EXERCISES } from './exercises.js';
-import { target, shift, usable, AREA } from './logic.js';
+import { target, shift, usable, suggest, AREA } from './logic.js';
 import { segments, total } from './timers.js';
 
 export const AREA_NAMES = { full: 'Full body', push: 'Chest and arms', pull: 'Back and pull', legs: 'Legs and glutes', abs: 'Abs and core', cardio: 'Conditioning', mobility: 'Mobility' };
@@ -112,6 +112,18 @@ export function browse({ q = '', time, area, type, kit, quiet, fav }, s, favs = 
     return words.every(v => text.includes(v)) && (!time || (time === '10' ? x.min <= 10 : time === '20' ? x.min > 10 && x.min <= 20 : x.min > 20)) && (!area || x.area === area) && (!type || x.type === type)
       && (!kit || (kit === 'none' ? !x.kit.length : kit === 'mine' ? x.kit.every(k => (k === 'bar' ? s.bar : s.kit.includes(k))) : x.kit.includes(kit))) && (!quiet || isQuiet(x)) && (!fav || favs.includes(x.id));
   });
+}
+
+// Three suggestions for the top of the Workouts screen: the area that has waited longest, some conditioning, and something short.
+// Only workouts the person has the kit for. They change each day, and stay put within one.
+export function picks(s, sessions, day) {
+  const can = browse({ kit: 'mine' }, s), last = src => sessions.findLast?.(x => x.src?.startsWith(`w:${src}:`))?.start || 0, out = [];
+  const add = (why, l) => { l = l.filter(x => !out.some(o => o.x === x)); if (!l.length) return; const fresh = Math.min(...l.map(x => last(x.id))); l = l.filter(x => last(x.id) === fresh); out.push({ why, x: l[day % l.length] }); };
+  const near = l => { const gap = x => Math.abs(x.min - s.minutes), m = Math.min(...l.map(gap)); return l.filter(x => gap(x) <= m + 5); }, area = suggest(sessions, s);
+  add(area === 'full' ? 'For your whole body' : `Your ${{ push: 'chest and arms', pull: 'back', legs: 'legs' }[area]} have rested longest`.replace('back have', 'back has'), near(can.filter(x => x.area === area && x.type === 'strength')));
+  add('To burn more', near(can.filter(x => x.area === 'cardio' || ['circuit', 'tabata', 'amrap'].includes(x.type) && x.area === 'full')));
+  add('When time is short', can.filter(x => x.min <= 10 && x.area !== 'mobility' && x.type !== 'stretch'));
+  return out;
 }
 
 /* ---------- the person's own routines ---------- */

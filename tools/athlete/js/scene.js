@@ -60,7 +60,7 @@ export async function stage(canvas, url, opt = {}) {
     draw(ms) {
       const pose = poseAt(id, ms); man.pose(pose); tie(pose, ms); const a = base + yaw, half = Math.tan(cam.fov * Math.PI / 360), D = size / 2 / half / Math.min(1, cam.aspect) * (opt.ink ? 1.07 : 1.08);
       cam.position.set(mid.x + Math.sin(a) * Math.cos(pitch) * D, mid.y + Math.sin(pitch) * D, mid.z + Math.cos(a) * Math.cos(pitch) * D); cam.lookAt(mid); if (opt.focus) { cam.lookAt(man.at(opt.focus)); cam.zoom = opt.zoom; cam.updateProjectionMatrix(); }
-      const wall = things.getObjectByName('wall'); if (wall) { const n = cam.position.x > wall.position.x; wall.visible = true; wall.material.transparent = n; if (opt.ink) { wall.material.depthWrite = false; wall.material.depthTest = false; wall.renderOrder = -5; wall.material.transparent = false; wall.material.color.set('#f1f2f5'); } wall.material.opacity = n ? .18 : 1; wall.castShadow = false; }
+      const wall = things.getObjectByName('wall'); if (wall) { const n = cam.position.x > wall.position.x; wall.visible = !me.nowall; wall.material.transparent = n; if (opt.ink) { wall.material.depthWrite = false; wall.material.depthTest = false; wall.renderOrder = -5; wall.material.transparent = false; wall.material.color.set(me.wall || '#f1f2f5'); } wall.material.opacity = n ? .18 : 1; wall.castShadow = false; }
       r.render(s, cam);
     },
   };
