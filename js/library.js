@@ -8,7 +8,7 @@ import { $, main, st, cfg, esc, unit, range, LINES, options, plural, act, app, s
 export const DIFF = ['', 'Easy', 'Moderate', 'Challenging', 'Hard', 'Very hard'];
 export const kitText = kit => (kit.length ? kit.map(k => KIT[k]).join(', ') : 'No kit');
 // Workouts and exercises share one tab, with this switch at the top of both.
-export const SWITCH = on => `<nav class="switch" aria-label="Workouts and exercises">${[['workouts', 'Workouts'], ['moves', 'Exercises']].map(([k, t]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+export const SWITCH = on => `<nav class="switch" style="--n:3" aria-label="Workouts and exercises">${[['workouts', 'For you'], ['workouts-all', 'Workouts'], ['moves', 'Exercises']].map(([k, t]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 let tab = 'push', opened = false;
 const find = { q: '', muscle: '', kit: '', level: '' };
 const card = e => `<a href="#move-${e.id}">${figure(e.id)}<h3 style="margin-top:8px">${e.name}</h3><p class="soft small">${range(e)}${L.usable(e, cfg()) ? '' : ` · needs ${kitText(L.missing(e, cfg())).toLowerCase()}`}</p></a>`;
@@ -16,9 +16,9 @@ const card = e => `<a href="#move-${e.id}">${figure(e.id)}<h3 style="margin-top:
 function groupView() {
   const s = cfg(), lad = L.fullLadder(tab), cur = lad.length ? L.current(tab, st().levels, s) : null, ci = lad.indexOf(cur), vs = EXERCISES.filter(e => e.group === tab && isVariant(e));
   return `<nav class="tabs" aria-label="Movement">${Object.entries(GROUPS).map(([k, g]) => `<a href="#moves-${k}" ${k === tab ? 'aria-current="page"' : ''}>${g.name}</a>`).join('')}</nav>
-    <p class="soft" style="margin:14px 0 24px">${GROUPS[tab].muscles}.${lad.length ? ' The hardest version is at the top.' : ' These are done for time.'}${tab === 'row' ? ' These replace pull-ups when you have no bar.' : ''}</p>
+    <p class="soft small" style="margin:10px 0 12px">${GROUPS[tab].muscles}.${lad.length ? ' Hardest at the top.' : ' These are done for time.'}${tab === 'row' ? ' These replace pull-ups when you have no bar.' : ''}</p>
     ${lad.length ? `<ol class="ladder" reversed>${[...lad].reverse().map(e => { const i = lad.indexOf(e); return `<li class="${i === ci ? 'now' : i > ci ? 'above' : ''}"><a href="#move-${e.id}">${figure(e.id)}<div>${i === ci ? '<span class="here">You are here</span>' : ''}<h3>${e.name}</h3><p class="soft small">${range(e)}${L.usable(e, s) ? '' : ` · needs ${kitText(L.missing(e, s)).toLowerCase()}`}</p></div></a></li>`; }).join('')}</ol>` : ''}
-    ${vs.length ? `<section class="sec" style="${lad.length ? '' : 'padding-top:0'}">${lad.length ? '<h2>Variations</h2>' : ''}<div class="cards">${vs.map(card).join('')}</div></section>` : ''}`;
+    ${vs.length ? (lad.length ? `<details class="more-opts vars"><summary>${plural(vs.length, 'variation')}</summary><div class="cards">${vs.map(card).join('')}</div></details>` : `<div class="cards">${vs.map(card).join('')}</div>`) : ''}`;
 }
 function results() {
   const hits = L.search(find, cfg());
@@ -50,6 +50,6 @@ export function move(id) {
   <div class="wrap"><section class="sec two"><div class="prose"><h2>How to do it</h2><p>${e.how}</p><h2>Watch for</h2><p>${e.watch}</p>${b ? `<p><strong>Your best set: ${b} ${unit(e)}</strong></p>` : ''}</div>
     <div><h2 style="margin-bottom:14px">Muscles worked</h2>${muscleMap(loadOf(e), `Main: ${names(e.main)}. Helping: ${names(e.help) || 'none'}.`)}
     <dl class="facts"><div><dt>Main</dt><dd>${names(e.main)}</dd></div>${e.help.length ? `<div><dt>Helping</dt><dd>${names(e.help)}</dd></div>` : ''}<div><dt>Difficulty</dt><dd>${DIFF[e.level]} (${e.level} of 5)</dd></div><div><dt>Kit</dt><dd>${kitText(e.kit)}</dd></div></dl></div></section>
-  ${v ? '' : `<section class="sec row" style="padding-top:0">${side(lad[i - 1], 'Easier')}${side(lad[i + 1], 'Harder')}</section>`}</div>`;
+  ${v ? '' : `<section class="sec sides" style="padding-top:0">${side(lad[i - 1], 'Easier')}${side(lad[i + 1], 'Harder')}</section>`}</div>`;
 }
 act.level = b => { const e = BY_ID[b.dataset.id], old = st().levels[e.group], put = id => { st().levels[e.group] = id; app.changed(); save(); app.render(false); }; put(e.id); toast(`${e.name} is now your rung`, 'Undo', () => put(old)); };

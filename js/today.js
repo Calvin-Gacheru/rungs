@@ -53,7 +53,7 @@ export function today() {
     : o ? programHero(o) : hero(null, L.FOCUS[plan.focus], did ? 'You’ve already trained today. Rest is fine too.' : `${plural(plan.items.length, 'exercise')}, about ${L.estimate(plan)} minutes. ${done} of ${plural(cfg().goal, 'day')} done this week.`, go('Start workout', 'start'), link('See or change it', 'quick') + link('Programs', 'programs'), plan.items[0].id);
   const missed = o && !prog.paused && !o.notYet && !o.over ? o.missed.slice(-3) : [];
   main.innerHTML = `${top}<div class="wrap">${rings()}${running ? '' : `${app.notices?.() || ''}
-  ${missed.length ? `<section class="sec" style="padding-block:18px"><h2>Missed, not lost</h2>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</section>` : ''}`}</div>`;
+  ${missed.length ? `<details class="more-opts"><summary>${plural(missed.length, 'missed session')}, not lost</summary>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</details>` : ''}`}</div>`;
   dressAll();
 }
 const backLink = '<a class="link" style="display:inline-block" href="#today">Back to today</a>';

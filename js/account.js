@@ -107,8 +107,11 @@ async function phoneOn() {
 }
 async function phoneOff() { const sub = await phone.current().catch(() => null); if (!sub) return; await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
 const times = (id, v) => `<select id="ac-${id}"><option value="">Off</option>${hours(v)}</select>`;
+// The two parts fold. Reminders stay open until they're switched on.
+const folds = { rem: null, acc: false }, isOpen = k => (k === 'rem' ? folds.rem ?? !rem?.on : folds[k]);
+const fold = (k, t, body) => `<details class="more-opts" data-f="${k}" ${isOpen(k) ? 'open' : ''}><summary>${t}</summary>${body}</details>`;
 function remView() {
-  const head = '<h2>Phone reminders</h2>';
+  const head = '';
   if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'On an iPhone, reminders work once Rungs is on your Home Screen. In Safari, tap Share, then <b>Add to Home Screen</b>. Open Rungs from there and come back to this page.' : 'This browser can’t show reminders. Try Chrome, Edge or Safari.'}</p>`;
   if (!rem) return `${head}<p class="soft">Checking…</p>`;
   if (!rem.on) return `${head}<p style="max-width:60ch">A nudge to train on your training days, and one in the evening if habits are still open. Quiet when you’ve already done them.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications for Rungs are blocked.</strong> Allow them in your phone’s settings first.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
@@ -126,11 +129,11 @@ function view() {
   if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
     <form id="ac-in" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
     <div class="row"><button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</div></form>`;
-  return `${remView()}<p id="ac-rsay" role="status" style="margin-top:8px;font-weight:600"></p><h2 style="margin-top:34px">Account and evening email</h2><p>Signed in as <b id="ac-who" style="overflow-wrap:anywhere"></b></p>
+  return `${fold('rem', 'Phone reminders', `${remView()}<p id="ac-rsay" role="status" style="margin-block:8px;font-weight:600"></p>`)}${fold('acc', 'Account and evening email', `<p>Signed in as <b id="ac-who" style="overflow-wrap:anywhere"></b></p>
     <div class="set" style="margin-top:12px"><label for="ac-on"><h3>Evening review email</h3><span class="soft small">What you did today, your week so far, and next week’s goals on Sundays</span></label><input class="sw" type="checkbox" role="switch" id="ac-on" ${prefs?.on ? 'checked' : ''} ${prefs ? '' : 'disabled'}></div>
     <div class="set"><label for="ac-at"><h3>Send it at</h3></label><select id="ac-at" ${prefs ? '' : 'disabled'}>${hours(prefs?.at ?? '20:00')}</select></div>
     <div class="row" style="margin-top:12px">${btn('test', 'Email me one now')}${btn('sync', 'Sync now')}${btn('out', 'Sign out', 'link')}</div>
-    <p class="soft small" style="margin-top:10px;max-width:60ch">Your workouts are saved on this device and in your account. Deleting or erasing them here removes them from both.</p>`;
+    <p class="soft small" style="margin-top:10px;max-width:60ch">Your workouts are saved on this device and in your account. Deleting or erasing them here removes them from both.</p>`)}`;
 }
 const say = t => { const p = $('#ac-say'); if (p) p.textContent = t; };
 function setStatus(t) { status = t; const p = $('#ac-status'); if (p) p.textContent = user ? t : ''; }
@@ -154,6 +157,7 @@ export const plain = e => { const c = e?.code || '', m = e?.message || '';
 async function run(b, fn) { if (b) b.disabled = true; say(''); try { await client(); await fn(); } catch (e) { say(plain(e)); } finally { if (b) b.disabled = false; } }
 const ok = r => { if (r.error) throw r.error; return r.data; };
 function wire() {
+  for (const d of document.querySelectorAll('#account details')) d.ontoggle = () => { folds[d.dataset.f] = d.open; $('#account').dataset.v = view(); };
   const on = (id, ev, fn) => { const e = $('#ac-' + id); if (e) e['on' + ev] = fn; }, creds = () => ({ email: $('#ac-email').value.trim(), password: $('#ac-pw').value });
   const filled = () => { const { email, password } = creds(); if (!/^\S+@\S+$/.test(email)) { say('Enter your email address.'); return false; } if (password.length < 8) { say('Your password needs at least 8 characters.'); return false; } return true; };
   on('in', 'submit', e => { e.preventDefault(); if (filled()) run(e.submitter, async () => { const c = creds(); document.activeElement.blur(); ok(await sb.auth.signInWithPassword(c)); }); });

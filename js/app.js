@@ -56,7 +56,7 @@ function render(top = true) {
   else if (sec === 'moves') moves(h.slice(6));
   else if (h === 'workout') player();
   else if (h === 'timer') { timer(); sec = 'workouts'; }
-  else if (h === 'workouts') workouts();
+  else if (h === 'workouts' || h === 'workouts-all') workouts(h !== 'workouts');
   else if (h.startsWith('w-') && workout(h.slice(2))) sec = 'workouts';
   else if (h.startsWith('routine-') && routine(h.slice(8))) sec = 'workouts';
   else if (h === 'programs') { programs(); sec = 'workouts'; }
