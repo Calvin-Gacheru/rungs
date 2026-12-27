@@ -1,6 +1,6 @@
 // The app opens only for someone signed in. New sign-ups are closed in Supabase, so that means the owner.
 // This hides the screens; what really protects the workouts is the database, which gives rows only to their owner.
-import { client, plain } from './account.js?v=3'; // same address as in index.html, so both share one copy
+import { client, plain } from './account.js?v=4'; // same address as in index.html, so both share one copy
 
 const root = document.documentElement;
 const el = document.createElement('div');
@@ -20,10 +20,12 @@ document.body.append(el);
 const $ = id => document.getElementById(id), say = t => { $('lock-say').textContent = t; };
 const lock = on => { if (on === root.hasAttribute('data-locked')) return; root.toggleAttribute('data-locked', on); if (on) { $('lock-pw').value = ''; scrollTo(0, 0); } else say(''); };
 
+// Offline, an old sign-in can't be renewed and arrives here as no session, but it is still saved. Only a real sign-out removes it.
+const kept = () => { try { return !!localStorage.getItem('rungs.auth'); } catch { return false; } };
 let watching = false;
 async function connect() {
   const sb = await client();
-  if (!watching) { watching = true; sb.auth.onAuthStateChange((event, session) => { if (session) lock(false); else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') lock(true); }); }
+  if (!watching) { watching = true; sb.auth.onAuthStateChange((event, session) => { if (session) lock(false); else if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !kept())) lock(true); }); }
   return sb;
 }
 async function attempt(b, fn) {

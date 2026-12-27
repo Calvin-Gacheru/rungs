@@ -1,4 +1,4 @@
-// Optional account: keeps this device in step with Supabase and controls the evening email.
+// The owner's account: keeps this device in step with Supabase and controls the evening email.
 // Self-contained. It adds its own section to Settings and listens for saves, so app.js doesn't know it exists.
 import * as S from './store.js';
 import { clean } from './logic.js';
@@ -72,7 +72,7 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Show data that arrived from the account, but never interrupt a workout, a dialog or typing.
 function refresh() {
   const el = document.activeElement;
-  if (!stale || location.hash === '#workout' || document.querySelector('dialog[open]') || recovering || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName)) return;
+  if (!stale || location.hash === '#workout' || document.querySelector('dialog[open]') || recovering || location.hash === '#test' || document.querySelector('#place[data-touched]') || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName)) return;
   stale = false; location.reload();
 }
 addEventListener('rungs:saved', () => {
@@ -91,7 +91,7 @@ const field = (id, label, type, auto) => `<label class="f">${label}<input type="
 const hours = at => { const o = []; for (let m = 0; m < 1440; m += 30) { const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; o.push(`<option value="${v}" ${v === at ? 'selected' : ''}>${new Date(2026, 0, 1, m / 60 | 0, m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>`); } return o.join(''); };
 function view() {
   if (recovering && user) return `<h2>Choose a new password</h2><form id="ac-new" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('pw2', 'New password', 'password', 'new-password')}<button class="btn solid">Save password</button></form>`;
-  if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Optional. Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
+  if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
     <form id="ac-in" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
     <div class="row"><button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</div></form>`;
   return `<h2>Account and evening email</h2><p>Signed in as <b id="ac-who" style="overflow-wrap:anywhere"></b></p>
@@ -144,6 +144,8 @@ if (box) new MutationObserver(() => { if (!$('#account')) mount(); }).observe(bo
 /* ---------- start ---------- */
 const back = location.hash;
 if (/[#&]error_description=/.test(back)) { location.hash = '#settings'; setTimeout(() => say('That email link has expired or was already used. Try signing in, or ask for a new one.'), 300); }
+// Saved workouts couldn't be read, so this device starts empty. Forget what it had synced, or that would look like deleting them all.
+if (S.damaged) write(blank());
 let known = false; try { known = !!localStorage.getItem(AUTH); } catch {}
 if (known || /access_token=/.test(back)) client().catch(() => {});
 mount();

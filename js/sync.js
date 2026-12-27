@@ -4,6 +4,8 @@
 
 const LOCAL_ONLY = ['v', 'sessions', 'active']; // everything else in the saved state follows the account
 export const profile = s => Object.fromEntries(Object.entries(s).filter(([k]) => !LOCAL_ONLY.includes(k)));
+// Things a person makes. On a device's first sign-in they join what's in the account instead of being replaced by it.
+const JOIN = { routines: x => x.id, favs: x => x, body: x => x.d };
 const body = ({ id, ...x }) => x;
 // Key order doesn't matter: Postgres reorders keys when it stores JSON.
 const stable = v => (Array.isArray(v) ? `[${v.map(stable)}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k]))}}` : JSON.stringify(v) ?? 'null');
@@ -46,8 +48,16 @@ export function merge(s, m, rows, prof, linked, check) {
   const state = { ...s, sessions: [...have.values()].sort((a, b) => a.start - b.start) };
   let pup = m.pup, pushProfile = null; const theirs = prof ? Number(prof.up) : 0;
   if (theirs && prof.data?.levels && (!linked || theirs > pup)) {
-    const c = check({ ...prof.data, sessions: [] }), was = hash(profile(s));
+    // An older copy of the app leaves out fields it doesn't know. Keep this device's own rather than clearing them.
+    const raw = { ...profile(s), ...prof.data, settings: { ...s.settings, ...prof.data.settings }, levels: { ...s.levels, ...prof.data.levels }, sessions: [] };
+    let joined = false;
+    if (!linked) {
+      for (const k in JOIN) { const there = new Set((raw[k] || []).map(JOIN[k])), extra = (s[k] || []).filter(x => !there.has(JOIN[k](x))); if (extra.length) { raw[k] = [...(raw[k] || []), ...extra]; joined = true; } }
+      if (!raw.program && s.program) { raw.program = s.program; joined = true; }
+    }
+    const c = check(raw), was = hash(profile(s));
     Object.assign(state, profile(c), { setup: !!prof.data.setup }); pup = theirs;
+    if (joined) { pup = theirs + 1; pushProfile = { up: pup, data: profile(state) }; }
     if (hash(profile(state)) !== was) changed = true;
   } else if (pup > theirs) pushProfile = { up: pup, data: profile(s) };
   const meta = { ...m, up, gone, pup, prof: hash(profile(state)), seen: Object.fromEntries(state.sessions.map(x => [x.id, hash(body(x))])) };
