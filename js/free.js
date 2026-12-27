@@ -17,8 +17,6 @@ export function section() {
   const l = st().breaks, now = Date.now();
   return l.length ? `<h2 class="part">Breaking</h2><ul>${l.map(b => { const f = B.free(b, now); return `<li>${ring(b, f)}<button class="name" data-do="bopen" data-id="${b.id}"><b>${esc(b.name)}</b><span class="how">${f.days ? `${f.days === 1 ? 'day' : 'days'} free` : 'free so far'}</span></button></li>`; }).join('')}</ul>` : `<button class="btn quit" data-do="badd">${art('stop')} Break a bad habit</button>`;
 }
-// On the Today screen, after the habits to tick.
-export const small = () => st().breaks.map(b => { const f = B.free(b, Date.now()); return `<li class="br">${ring(b, f)}<span class="name" aria-hidden="true">${esc(b.name)}</span><span class="how">${f.days ? 'days free' : 'free'}</span></li>`; }).join('');
 
 /* ---------- one habit being broken ---------- */
 function detail(id) {

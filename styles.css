@@ -210,9 +210,6 @@ body:has(.court.rings){background:var(--court)}
 .day .week{padding-block:0}.day .hero{padding-block:14px 18px;row-gap:12px}.day h1{font-size:clamp(28px,8vw,44px)}.day .t p{margin-top:6px;color:#dbe4ff}
 .day .fig{width:100%;max-width:440px;height:clamp(130px,26dvh,250px);aspect-ratio:auto;margin:auto}.day .do{display:grid;gap:10px}.day .do .go{margin:0;width:100%}.day .do .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.day .do .row .btn{padding-inline:8px;text-align:center;text-decoration:none;font-size:15px;min-height:46px;display:grid;place-items:center}
 @media(min-width:760px){.day .hero{grid-template-columns:1fr 1.1fr;grid-template-rows:1fr auto auto 1fr;column-gap:40px}.day .t{grid-area:2/1}.day .do{grid-area:3/1;max-width:420px}.day .hero .fig{grid-area:1/2/5/3;height:auto;aspect-ratio:4/3;max-width:560px}}
-.mini{padding-block:12px 18px}.mini h2{font-size:20px}.mini .link{min-height:40px;padding-block:6px;font-size:15px}
-.mini ul.rings{min-height:0;padding:4px 0 4px;margin:0 -18px;padding-inline:18px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.mini .rings li{flex:0 0 74px;gap:2px;text-align:center}.mini .ring{width:58px;color:var(--ink)}.mini .ring .i{width:24px;height:24px;stroke-width:2}.mini .ring .track{stroke:var(--tint)}.mini .ring .fill{stroke:light-dark(#1746c7,#ffe14a)}
-.mini .full .ring{color:light-dark(#fff,#0c1738)}.mini .full .ring .track{fill:light-dark(#1746c7,#ffe14a);stroke:light-dark(#1746c7,#ffe14a)}.mini .rings .name{color:var(--ink);font-size:13px;font-weight:600;min-height:0;padding:0;display:block;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini .rings .how{color:var(--soft);font-size:12px;line-height:1.2;white-space:nowrap}
 
 /* workouts and exercises */
 #nav nav{grid-template-columns:repeat(4,1fr)}
@@ -233,7 +230,7 @@ body:has(.court.rings){background:var(--court)}
 .day .do .row .btn{background:var(--court)}
 
 /* breaking a habit */
-.part{margin-top:28px;font-size:22px}.part+ul{margin-top:16px!important}.tipline+.part{border-top:2px solid #ffffff33;padding-top:26px}.ring.free b{position:relative;font-size:34px;font-weight:800;font-stretch:118%;line-height:1;font-variant-numeric:tabular-nums}.mini .ring.free b{font-size:18px}
+.part{margin-top:28px;font-size:22px}.part+ul{margin-top:16px!important}.tipline+.part{border-top:2px solid #ffffff33;padding-top:26px}.ring.free b{position:relative;font-size:34px;font-weight:800;font-stretch:118%;line-height:1;font-variant-numeric:tabular-nums}
 .btn.quit{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px auto 0}.btn.quit svg{width:22px;height:22px}
 .freebig{display:grid;gap:6px;margin-top:10px}.freebig strong{font-size:44px;font-weight:800;font-stretch:118%;line-height:1.05}.freebig .meter{margin-top:8px}
 .whybox{display:grid;gap:2px;background:var(--tint);border-radius:12px;padding:12px 16px;margin-top:16px;font-weight:600;overflow-wrap:anywhere}.whybox .soft{font-weight:400}
@@ -265,3 +262,4 @@ input[type=datetime-local]{min-height:46px;border:2px solid var(--line);border-r
 }
 @media(max-width:759px){.brief .lines{display:none}.trial .row .f{flex:none}.trial .row .btn{flex:1;min-width:0;font-size:14px;padding-inline:8px}}
 @media(max-width:759px){.court:has(+#place) .lines{display:none}}@media(max-width:374px){.trial .row{flex-wrap:wrap}}
+@media(max-width:759px){.day{min-height:calc(100dvh - 64px - env(safe-area-inset-bottom));display:grid}.day:not(:last-child){min-height:calc(100dvh - 116px - env(safe-area-inset-bottom))}.day>.wrap{display:flex;flex-direction:column;width:100%}.day .hero{flex:1;grid-template-rows:auto minmax(120px,1fr) auto}.day .hero .fig{height:0;min-height:100%;max-height:none}body:has(.day){padding-bottom:calc(64px + env(safe-area-inset-bottom))}.day+.wrap>.more-opts:first-child>summary{border-top:0}}

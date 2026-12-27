@@ -4,7 +4,6 @@ import * as L from './logic.js';
 import * as P from './plan.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
-import { row as rings, dressAll } from './rings.js';
 import { closestBest } from './plans.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, sheet, options, toast, save, act, app } from './ui.js';
 
@@ -26,7 +25,7 @@ function strip(o) {
     return `<button class="${s} ${k === t ? 'now' : ''}" data-do="day" data-day="${k}" aria-label="${d}: ${main ? `${main.name}, ` : ''}${words}"><span>${d[0]}${d[1]}</span><i>${s === 'done' ? icon('check') : ''}</i></button>`; }).join('')}</div>`;
 }
 const link = (t, h) => `<a class="btn" href="#${h}">${t}</a>`;
-// The whole day on one phone screen: the week, today's workout and one button, then the habit rings below.
+// The whole day on one phone screen: the week, today's workout and one button.
 const hero = (o, title, text, button, links, id) => `<section class="court day">${LINES}<div class="wrap"><div class="head date"><p>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${strip(o)}
   <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`, others = link('Other workouts', 'quick');
@@ -52,9 +51,9 @@ export function today() {
   const top = running ? hero(o && !prog.paused ? o : null, 'Workout in progress', `${esc(running.name || 'Your workout')} is paused.`, go('Resume workout', 'resume'), '<button class="btn" data-do="discard">Discard it</button>', BY_ID[running.items[0].id] ? running.items[0].id : 'pushup')
     : o ? programHero(o) : hero(null, L.FOCUS[plan.focus], did ? 'You’ve already trained today. Rest is fine too.' : `${plural(plan.items.length, 'exercise')}, about ${L.estimate(plan)} minutes. ${done} of ${plural(cfg().goal, 'day')} done this week.`, go('Start workout', 'start'), link('See or change it', 'quick') + link('Programs', 'programs'), plan.items[0].id);
   const missed = o && !prog.paused && !o.notYet && !o.over ? o.missed.slice(-3) : [];
-  main.innerHTML = `${top}<div class="wrap">${rings()}${running ? '' : `${app.notices?.() || ''}
-  ${missed.length ? `<details class="more-opts"><summary>${plural(missed.length, 'missed session')}, not lost</summary>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</details>` : ''}`}</div>`;
-  dressAll();
+  const below = (running ? '' : `${app.notices?.() || ''}
+  ${missed.length ? `<details class="more-opts"><summary>${plural(missed.length, 'missed session')}, not lost</summary>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</details>` : ''}`).trim();
+  main.innerHTML = below ? `${top}<div class="wrap">${below}</div>` : top;
 }
 const backLink = '<a class="link" style="display:inline-block" href="#today">Back to today</a>';
 // The exercises in today's program session.
