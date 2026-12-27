@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../js/logic.js';
+import { EXERCISES, BY_ID, GROUPS, PLACEMENT } from '../js/exercises.js';
+
+const settings = { bar: true, rest: 90, goal: 3, minutes: 30, sound: true };
+const levels = { push: 'pushup', pull: 'pullup', row: 'bent-row', legs: 'squat', abs: 'plank' };
+const gen = o => L.generate({ focus: 'full', minutes: 30, levels, settings, sessions: [], ...o });
+const at = (d, ex) => ({ id: d, start: new Date(2026, 11, d, 9).getTime(), ex });
+
+test('library is consistent', () => {
+  assert.equal(new Set(EXERCISES.map(e => e.id)).size, EXERCISES.length);
+  for (const e of EXERCISES) { assert.ok(GROUPS[e.group]); assert.ok(e.lo < e.hi, e.id); }
+  for (const g in PLACEMENT) for (const [, id] of PLACEMENT[g].a) assert.equal(BY_ID[id].group, g);
+});
+test('every plan is valid at every level, focus, time and kit', () => {
+  for (const bar of [true, false]) for (const minutes of [15, 30, 45]) for (const focus in L.FOCUS)
+    for (const g of Object.keys(GROUPS)) for (const e of L.fullLadder(g)) {
+      const p = gen({ focus, minutes, settings: { ...settings, bar }, levels: { ...levels, [g]: e.id } });
+      assert.ok(p.items.length >= 2);
+      assert.equal(new Set(p.items.map(i => i.id)).size, p.items.length);
+      for (const i of p.items) { assert.ok(bar || !BY_ID[i.id].bar, i.id); assert.ok(i.sets >= 2 && i.target >= BY_ID[i.id].lo); }
+      if (focus !== 'abs') assert.ok(Math.abs(L.estimate(p) - minutes) <= 9, `${focus} ${minutes}: ${L.estimate(p)}`);
+    }
+});
+test('full body covers all four areas', () => {
+  for (const minutes of [15, 30, 45]) assert.deepEqual(new Set(gen({ minutes }).items.map(i => BY_ID[i.id].group)), new Set(['push', 'pull', 'legs', 'abs']));
+});
+test('no bar swaps pull-ups for rows and steps down hanging abs', () => {
+  const s = { ...settings, bar: false };
+  assert.equal(L.pullGroup(s), 'row');
+  assert.equal(L.current('abs', { abs: 'hanging-knee-raise' }, s).id, 'hollow-hold');
+});
+test('target adds one rep to the weakest set and stays in range', () => {
+  assert.equal(L.target('pushup', []), 6);
+  assert.equal(L.target('pushup', [at(1, [{ id: 'pushup', sets: [9, 8, 7] }])]), 8);
+  assert.equal(L.target('pushup', [at(1, [{ id: 'pushup', sets: [20, 20] }])]), 12);
+  assert.equal(L.target('plank', [at(1, [{ id: 'plank', sets: [30] }])]), 35);
+});
+test('ready needs three sets at the top of the range', () => {
+  assert.equal(L.ready({ id: 'pushup', sets: [12, 12, 12] }), true);
+  assert.equal(L.ready({ id: 'pushup', sets: [12, 12] }), false);
+  assert.equal(L.ready({ id: 'pushup', sets: [12, 12, 11] }), false);
+});
+test('order alternates pairs and covers every set', () => {
+  const o = L.order([{ sets: 3 }, { sets: 2 }, { sets: 2 }]);
+  assert.deepEqual(o.map(x => `${x.i}${x.s}`), ['00', '10', '01', '11', '02', '20', '21']);
+});
+test('streak counts weeks on goal and forgives the current week', () => {
+  const now = new Date(2026, 11, 23, 12).getTime(); // Wednesday
+  const s = [8, 9, 15, 17].map(d => at(d, []));
+  assert.equal(L.weekStreak(s, 2, now), 2);
+  assert.equal(L.weekStreak([...s, at(21, []), at(22, [])], 2, now), 3);
+  assert.equal(L.weekStreak([], 2, now), 0);
+});
+test('four or more days rotates to the area that waited longest', () => {
+  const s = [at(1, [{ id: 'pullup', sets: [5] }]), at(2, [{ id: 'squat', sets: [5] }]), at(3, [{ id: 'pushup', sets: [5] }])];
+  assert.equal(L.suggest(s, { ...settings, goal: 5 }), 'pull');
+});
+test('clean rejects junk and drops bad entries', () => {
+  const D = { settings, levels };
+  assert.equal(L.clean({}, D), null); assert.equal(L.clean([], D), null);
+  const c = L.clean({ sessions: [{ start: 5, ex: [{ id: 'pushup', sets: [5, 'x', -1] }, { id: '<b>', sets: [1] }] }, { start: 'x' }], levels: { push: 'squat' }, settings: { rest: 1e9 } }, D);
+  assert.deepEqual(c.sessions[0].ex, [{ id: 'pushup', sets: [5] }]); assert.equal(c.sessions.length, 1);
+  assert.equal(c.levels.push, 'pushup'); assert.equal(c.settings.rest, 90);
+});
+test('first pair of a push day is not two push-ups', () => {
+  const p = gen({ focus: 'push' }).items.map(i => BY_ID[i.id].group);
+  assert.notEqual(p[0], p[1]);
+});
+test('every exercise has a drawing', async () => {
+  globalThis.matchMedia = () => ({ matches: true });
+  const { figure } = await import('../js/figure.js');
+  for (const e of EXERCISES) assert.doesNotMatch(figure(e.id), /NaN|undefined/, e.id);
+});

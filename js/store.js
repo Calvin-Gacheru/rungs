@@ -1,0 +1,24 @@
+import { clean } from './logic.js';
+const KEY = 'rungs.v1';
+export const DEFAULTS = {
+  v: 1, setup: false,
+  settings: { bar: true, sound: true, rest: 90, goal: 3, minutes: 30 },
+  levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank' },
+  sessions: [], active: null,
+};
+const fresh = () => structuredClone(DEFAULTS);
+export let state = load();
+export let saveFailed = false;
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (!raw) return fresh();
+    const c = clean(raw, DEFAULTS);
+    return c ? { ...c, setup: !!raw.setup, active: raw.active || null } : fresh();
+  } catch { return fresh(); }
+}
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
+}
+export function replace(next) { state = next; save(); }
+export function reset() { state = fresh(); save(); }
