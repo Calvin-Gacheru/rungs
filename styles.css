@@ -292,3 +292,5 @@ dialog .row>.btn.solid{flex:1}dialog form>.btn.solid{min-height:52px}
 @media(max-width:759px){.play .stage>.btn:not(.tap){width:100%;max-width:420px}}
 .alts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;width:100%;max-width:420px}.alts:empty,.stage .row:empty{display:none}
 #main .stats{padding-top:22px}
+button.back{border:0;background:none}
+@media(max-width:759px){#nav nav{grid-template-columns:repeat(3,1fr)!important}}

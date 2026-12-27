@@ -4,6 +4,7 @@
 import { BY_ID } from './exercises.js';
 import * as L from './logic.js';
 import * as T from './timers.js';
+import { ours } from './coach.js';
 import * as S from './store.js';
 import * as phone from './phone.js';
 import { figure, animate } from './figure.js';
@@ -14,11 +15,11 @@ import { $, main, dlg, esc, st, cfg, plural, unit, icon, chips, clockText, toast
 let tickT, lastSec, spoke;
 const steps = a => L.order(a.items, a.own), curStep = a => steps(a)[a.log.length], isTimed = a => a.stage === 'warm' || a.stage === 'cool' || (a.stage === 'main' && a.mode !== 'sets');
 const lower = s => s[0].toLowerCase() + s.slice(1);
-export const dose = (a, it) => { const e = BY_ID[it.id]; return a.mode === 'sets' ? `${it.sets} × ${it.per ? it.per.join(', ') : it.target} ${unit(e)}` : a.mode === 'emom' || a.mode === 'amrap' ? `${it.n} ${unit(e)}` : ''; };
+export const dose = (a, it) => { const e = BY_ID[it.id]; return a.mode === 'sets' ? (it.per ? `${it.per.reduce((x, y) => x + y, 0)} ${unit(e)} in ${it.sets} sets` : `${it.sets} × ${it.target} ${unit(e)}`) : a.mode === 'emom' || a.mode === 'amrap' ? `${it.n} ${unit(e)}` : ''; };
 const about = a => ({ circuit: () => `${plural(a.spec.rounds, 'round')}: ${a.spec.work} seconds on, ${a.spec.rest} off`, tabata: () => `${plural(a.spec.rounds, 'round')}: 20 seconds on, 10 off`, emom: () => `A new set every minute for ${a.spec.minutes} minutes`, amrap: () => `As many rounds as you can in ${a.spec.minutes} minutes`, sets: () => plural(steps(a).length, 'set') })[a.mode]();
 
 export function start(w) {
-  const go = () => { hush(); st().active = { start: Date.now(), mode: 'sets', rest: cfg().rest, log: [], stage: 'intro', phase: 'set', until: 0, dur: 0, idle: 0, pausedAt: 0, ...structuredClone(w) }; save(); location.hash === '#workout' ? player() : location.hash = '#workout'; };
+  const go = () => { hush(); st().active = { start: Date.now(), mode: 'sets', rest: cfg().rest, log: [], stage: 'intro', phase: 'set', until: 0, dur: 0, idle: 0, pausedAt: 0, ...structuredClone(w) }; if (w.auto) { const a = st().active; unlock(); a.stage = useGuide(a) ? 'warm' : 'main'; if (isTimed(a)) T.startClock(a, T.timeline(a, cfg()), Date.now()); } save(); location.hash === '#workout' ? player() : location.hash = '#workout'; };
   if (st().active) confirmBox('Replace the workout in progress?', `${st().active.name || 'Your current workout'} isn’t finished. It will be discarded.`, 'Replace it', go); else go();
 }
 // On opening the app, a rest or a timer that is still running carries on. Anything else is paused at the last moment it was on screen.
@@ -57,12 +58,11 @@ export function player() {
   if (!curStep(a)) return mainDone(a);
   setsView(a);
 }
-const useGuide = a => cfg().guide && a.focus !== 'mobility';
+const useGuide = a => cfg().guide && a.focus !== 'mobility' && !a.short;
 function intro(a) {
   page('', `<div><h1>${esc(a.name || 'Workout')}</h1><p style="margin-top:8px">${about(a)}</p></div>
     <ul class="warm">${a.items.map(it => `<li><b>${BY_ID[it.id].name}</b><span>${dose(a, it)}</span></li>`).join('')}</ul>
-    ${useGuide(a) ? '<button class="btn go" data-do="warm">Start with warm-up</button><button class="btn" data-do="begin">Skip warm-up</button>' : '<button class="btn go" data-do="begin">Start</button>'}<div id="away"></div>`);
-  if (phone.able() && matchMedia('(pointer:coarse)').matches) phone.current().then(on => { if (!on && $('#away')) $('#away').innerHTML = '<button class="link" data-do="alerts">Alert me when I switch apps</button>'; }).catch(() => {});
+    ${useGuide(a) ? '<button class="btn go" data-do="warm">Start with warm-up</button><button class="btn" data-do="begin">Skip warm-up</button>' : '<button class="btn go" data-do="begin">Start</button>'}`);
 }
 function askCool(a) {
   page('', `<h1>Cool down?</h1><p>Five minutes of easy stretches</p><button class="btn go" data-do="cool">Start cool-down</button><button class="btn" data-do="finish">Save workout</button>`);
@@ -124,7 +124,7 @@ function setsView(a) {
   let b;
   if (a.phase === 'rest') b = `<p class="tag">Rest</p><div class="big clock" id="clock" role="timer"></div><div class="drain"><i id="drain"></i></div>
     <div class="row"><button class="btn" data-do="more">+15 seconds</button><button class="btn go" style="margin:0" data-do="skip">Start next set</button></div>
-    ${nextUp(e.id, `Set ${k.s + 1} of ${it.sets}, ${goal} ${unit(e)}`)}<div class="row"><button class="link" data-do="undo">Undo last set</button><button class="link" data-do="pause">Pause</button></div>`;
+    ${nextUp(e.id, `Set ${k.s + 1} of ${it.sets}, ${goal} ${unit(e)}`)}<div class="row"><button class="link" data-do="undo">Undo last set</button><button class="link" data-do="pause">Pause</button></div><div id="away"></div>`;
   else {
     a.value ??= goal;
     b = `${figure(e.id, { move: true, label: e.name })}<div><h1>${e.name}</h1><p style="margin-top:6px">Set ${k.s + 1} of ${it.sets}. ${last ? `As many as you can, at least ${goal}.` : `Aim for ${goal} ${unit(e)}.`}</p></div>
@@ -132,13 +132,18 @@ function setsView(a) {
     <div class="count"><button data-do="less" aria-label="One less">−</button><output class="big" id="val" aria-live="polite">${a.value}</output><button data-do="plus" aria-label="One more">+</button></div>
     ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">Start timer</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}
     ${k.s ? '' : `<p class="small soft">${e.how}</p>`}
-    <div class="alts">${[-1, 1].map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
+    <div class="alts">${(ours(a.src) ? [-1] : [-1, 1]).map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
   }
   page(bar(n, all.length, `${n} of ${all.length} sets done`), b);
+  offerAlerts();
   const key = `${a.start}${n}${a.phase}`;
   if (spoke !== key) { spoke = key; if (a.phase === 'rest') { if (a.until - Date.now() > (a.dur - 1.5) * 1000) say(`Rest. Next, ${e.name}.`); } else if (a.phase === 'set') say(`${e.name}. ${goal} ${e.hold ? 'seconds' : 'reps'}.`); }
   if (a.phase === 'rest') { tickRest(a); if (a.phase === 'rest') tickT = setInterval(() => tickRest(a), 200); }
   if (a.phase === 'hold') tickT = setInterval(() => tickHold(a, goal), 200);
+}
+// Someone resting is about to look at another app: the moment to offer alerts, once per phone.
+function offerAlerts() {
+  if ($('#away') && phone.able() && !phone.blocked() && matchMedia('(pointer:coarse)').matches) phone.current().then(on => { if (!on && $('#away')) $('#away').innerHTML = '<button class="link" data-do="alerts">Alert me when I switch apps</button>'; }).catch(() => {});
 }
 function tickRest(a) {
   S.seen.set(Date.now()); const s = Math.ceil((a.until - Date.now()) / 1000);
@@ -180,11 +185,11 @@ export function finish() {
   <div class="row" style="margin-top:18px"><a class="btn solid" href="#today">Done</a>${shareBtn({ over: new Date(end).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), title: recs.length ? 'New personal best' : ses.name || 'Workout done', big: recs.length === 1 ? Math.max(...recs[0].sets) : a.rounds || count, unit: recs.length === 1 ? `${unit(BY_ID[recs[0].id])}, ${BY_ID[recs[0].id].name.toLowerCase()}` : `${a.rounds ? 'rounds' : 'sets'} in ${plural(Math.max(1, Math.round((end - a.start) / 6e4)), 'minute')}`, rows: ex.map(e => [BY_ID[e.id].name, top(e)]) })}<a class="btn" href="#progress">This week</a></div></section></div>`;
   // Offer the next rung only from the rung the person is actually on.
   const ups = () => {
-    const l = a.light ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
+    const l = a.light || ours(a.src) ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
     $('#ups').innerHTML = l.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${l.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">From ${lower(o.name)}</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : '';
   };
   ups();
-  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung.' : 'Next week’s targets go up.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
+  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.src === 'morning' ? '' : ours(a.src) ? { easy: 'Next time goes up more.', right: 'Next time goes up a little.', hard: 'Next time stays where it is.' }[ses.feel] : a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung.' : 'Next week’s targets go up.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
   scrollTo(0, 0); if (recs.length || /Earned today/.test(extra)) confetti();
 }
@@ -194,7 +199,7 @@ const A = () => st().active, now = () => Date.now();
 const bump = d => { const a = A(); a.value = Math.max(0, a.value + d); $('#val').textContent = $('#lv').textContent = a.value; save(); };
 Object.assign(act, {
   warm: () => { unlock(); A().start = now(); enter(A(), 'warm'); }, begin: () => { unlock(); A().start = now(); enter(A(), 'main'); }, cool: () => { unlock(); enter(A(), 'cool'); }, finish: () => finish(),
-  alerts: b => { b.disabled = true; dispatchEvent(new CustomEvent('rungs:alerts', { detail: (ok, why) => { b.disabled = false; toast(ok ? 'Alerts are on' : why); if (ok) b.remove(); } })); },
+  alerts: b => { b.disabled = true; dispatchEvent(new CustomEvent('rungs:alerts', { detail: (ok, why) => { b.disabled = false; toast(ok ? 'Alerts are on' : why); if (!ok) return; b.remove(); const a = A(); if (a && resting(a)) arm(a); } })); },
   leave: () => { hold(); location.hash = '#today'; }, pause: () => { hold(); player(); },
   unpause: () => { unlock(); T.resume(A(), now()); save(); player(); }, resume: () => { unlock(); T.resume(A(), now()); save(); location.hash = '#workout'; },
   next: () => { const a = A(), over = T.skip(a, T.timeline(a, cfg()), now()); save(); over ? stageDone(a) : player(); },

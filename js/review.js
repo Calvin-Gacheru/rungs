@@ -2,6 +2,7 @@
 import { AREAS, UNITS, totals, goals, weekStart, shiftWeek, daysIn, dayKey } from './logic.js';
 import { BY_ID } from './exercises.js';
 import { cleanHabits, summary, trainedDays } from './habits.js';
+import { weekPlan, cleanCoach } from './coach.js';
 
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const amount = a => [a.reps && plural(a.reps, 'rep'), a.secs && `${a.secs} s held`, a.timed && `${a.timed} s timed`, a.mins && plural(a.mins, 'minute')].filter(Boolean).join(', ');
@@ -10,18 +11,18 @@ export const unitOf = g => UNITS.find(u => g?.[u]);
 const day = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export { wallTime } from './habits.js';
-export function build(all, levels, now, saved) {
+export function build(all, levels, now, saved, me) {
   // Skip exercises this copy doesn't know yet, so a newer app can't break an older email function.
   const sessions = all.map(x => ({ ...x, ex: x.ex.filter(e => BY_ID[e.id] && Array.isArray(e.sets) && e.sets.every(Number.isFinite)) })).filter(x => x.ex.length || x.mode === 'walk');
   const start = new Date(now).setHours(0, 0, 0, 0), wk = weekStart(now), end = shiftWeek(wk, 1);
-  const today = totals(sessions, start, now + 1), week = totals(sessions, wk, now + 1), goal = goals(sessions, wk, levels);
+  const today = totals(sessions, start, now + 1), week = totals(sessions, wk, now + 1), aims = w => (me?.settings ? weekPlan({ sessions, settings: me.settings, coach: cleanCoach(me.coach) }, w) : goals(sessions, w, levels)), goal = aims(wk);
   const tr = trainedDays(all), hs = summary(cleanHabits({ habits: saved }).habits, dayKey(now), tr);
   const trained = Object.values(week).some(a => a.sets);
   return {
     date: day(now), trainedToday: sessions.some(x => x.start >= start && x.start <= now), days: daysIn(sessions, wk, now + 1),
     areas: Object.entries(AREAS).map(([k, name]) => { const g = goal?.[k], u = unitOf(g); return { name, today: amount(today[k]), week: amount(week[k]), goal: u ? amount({ [u]: g[u] }) : '', pct: u ? Math.min(100, Math.round((week[k][u] / g[u]) * 100)) : null }; }),
     habits: hs.of ? { done: hs.done.map(h => h.name), open: hs.open.map(h => h.name), of: hs.of } : null,
-    next: new Date(now).getDay() === 0 && trained ? Object.entries(goals(sessions, end, levels)).map(([k, g]) => [AREAS[k], amount(g)]).filter(x => x[1]) : null,
+    next: new Date(now).getDay() === 0 && trained ? Object.entries(aims(end)).map(([k, g]) => [AREAS[k], amount(g)]).filter(x => x[1]) : null,
   };
 }
 export function text(r) {

@@ -6,11 +6,9 @@ import { cleanHabit } from '../js/habits.js';
 import * as P from '../supabase/functions/reminders/push.js';
 
 const sun = new Date(2026, 11, 27, 18).getTime(), mon = new Date(2026, 11, 28, 18).getTime(), h = (id, name, log = {}) => ({ id, name, icon: 'check', goal: 1, per: 7, log, at: {} });
-test('the training reminder keeps quiet on rest days, when paused and after training', () => {
-  const d = { settings: { days: [0, 2, 4] } };
-  assert.equal(M.train(d, [], sun), null); assert.equal(M.train(d, [], mon).title, 'Time to train'); assert.equal(M.train(d, [{ start: mon - 36e5 }], mon), null);
-  assert.equal(M.train({ program: { days: [0], paused: '2026-12-20', moved: {} } }, [], mon), null); assert.equal(M.train({ program: { days: [0], from: '2027-01-04', moved: {} } }, [], mon), null);
-  assert.ok(M.train({ program: { days: [0], moved: { '0-1': '2026-12-27' } } }, [], sun)); assert.ok(M.train({}, [], sun));
+test('the training reminder keeps quiet on Sundays and after the main workout, not after the morning one', () => {
+  assert.equal(M.train({}, [], sun), null); assert.equal(M.train({}, [], mon).title, 'Time to train'); assert.equal(M.train({}, [{ start: mon - 36e5, src: 'day:0' }], mon), null);
+  assert.ok(M.train({}, [{ start: mon - 36e5, src: 'morning' }], mon)); assert.ok(M.train({}, [{ start: mon - 864e5, src: 'day:5' }], mon));
 });
 test('the habit reminder names what’s left, and says nothing when all is done', () => {
   const k = '2026-12-27';

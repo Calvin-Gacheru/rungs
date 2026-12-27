@@ -1,0 +1,138 @@
+// The coach: decides every workout, so there is nothing to choose. A short morning workout every day, a main workout
+// Monday to Saturday, and numbers that rise as they are met. No DOM, no saved plan: it all follows from past workouts.
+// Tested in test/coach.test.js.
+import { BY_ID } from './exercises.js';
+import { usable, target, best, totals, weekStart, shiftWeek, dayKey } from './logic.js';
+
+export const START = { push: 20, pull: 12, squat: 40 }; // most reps in one go, until someone says otherwise
+export const GOAL = 500, NAMES = { push: 'push-ups', squat: 'squats', pull: 'pull-ups' };
+export const cleanCoach = c => (c && typeof c === 'object' && ['push', 'pull', 'squat'].every(k => Number.isInteger(c[k]) && c[k] >= 0 && c[k] <= 500) ? { push: c.push, pull: c.pull, squat: c.squat } : null);
+
+// Exercise ladders, easiest first: id, the reps of the main lift someone needs to begin there, and the range to work in.
+// Reaching the top of the range in every set moves on to the next one.
+const L = (by, text) => ({ by, rungs: text.split(' ').map(t => { const [id, need, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, need: +need, lo, hi }; }) });
+const LADDERS = {
+  press: L('push', 'incline-pushup:0:8-15 knee-pushup:4:8-15 decline-pushup:12:10-20 archer-pushup:35:6-12 one-arm-pushup:80:3-8'),
+  narrow: L('push', 'knee-pushup:0:6-12 diamond-pushup:10:8-18 planche-pushup:40:5-12'),
+  shoulders: L('push', 'shoulder-tap:0:8-16 pike-pushup:8:8-16 handstand-pushup:50:3-8'),
+  dip: L('push', 'bent-dip:0:8-15 straight-dip:8:10-18 raised-dip:16:10-20 chair-dip:45:6-15'),
+  pull: L('pull', 'negative-pullup:0:3-8 chinup:2:3-8 wide-pullup:8:5-10 l-pullup:16:4-10 archer-pullup:22:3-8'),
+  chin: L('pull', 'negative-pullup:0:3-8 chinup:2:3-10 close-chinup:9:6-12 commando-pullup:16:5-12 towel-pullup:22:4-10'),
+  row: L('pull', 'towel-row:0:10-15 bent-row:0:8-15 table-row:4:8-15 raised-row:14:8-15'),
+  rear: L('pull', 'superman-hold:0:15-40 prone-y:2:10-15 snow-angel:5:8-15 prone-swimmer:9:10-20'),
+  single: L('squat', 'assisted-squat:0:10-15 split-squat:15:8-15 bulgarian-squat:30:10-18 shrimp-squat:100:5-10 pistol-squat:150:4-10'),
+  lunge: L('squat', 'reverse-lunge:0:8-14 walking-lunge:25:10-18 jumping-lunge:80:6-14'),
+  hinge: L('squat', 'glute-bridge:0:12-20 single-bridge:20:10-16 single-deadlift:35:8-15 hamstring-curl:80:6-12 nordic-negative:150:3-8'),
+  calf: L('squat', 'calf-raise:0:15-25 single-calf:25:12-20'),
+  hang: L('pull', 'reverse-crunch:0:8-15 leg-raise:3:8-15 hanging-knee-raise:8:8-15 hanging-leg-raise:15:6-14'),
+  brace: L('push', 'dead-bug:0:6-12 plank:8:30-60 hollow-hold:15:20-50 hollow-rock:35:10-25'),
+};
+// These change every week, to keep it interesting.
+const MIX = {
+  pushmix: ['wide-pushup:10-20', 'staggered-pushup:6-12', 'hindu-pushup:6-15', 'spiderman-pushup:5-10', 't-pushup:5-10'],
+  side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'russian-twist:12-25', 'scissor-kick:10-20'],
+  legmix: ['step-up:10-18', 'lateral-lunge:8-14', 'curtsy-lunge:8-14', 'sumo-squat:15-30'],
+}, EASY = { pushmix: 'knee-pushup:6-12' };
+const INSTEAD = { pull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
+
+// Monday to Saturday. `*push` is the big set of the week for that lift. Exercises run in pairs, so one part rests while the other works.
+export const WEEK = [
+  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 pushmix:3 rear:3 hang:3 brace:2', lift: 'push' },
+  { name: 'Pull and core', plan: 'pull:4 dip:3 row:3 side:3 chin:3 hang:3 rear:3 brace:2' },
+  { name: 'Squat day', plan: '*squat chin:3 shoulders:3 rear:3 pushmix:3 side:3 calf:3 brace:2', lift: 'squat' },
+  { name: 'Push and core', plan: 'press:4 rear:3 narrow:3 hang:3 dip:3 hinge:3 side:3 brace:2' },
+  { name: 'Pull-up day', plan: '*pull single:3 row:3 pushmix:3 hinge:3 calf:3 hang:3 brace:2', lift: 'pull' },
+  { name: 'Legs and shoulders', plan: 'single:4 shoulders:4 legmix:3 press:3 hinge:3 rear:3 calf:3' },
+];
+export const dow = t => (new Date(t).getDay() + 6) % 7;
+const isMorning = x => x.src === 'morning', isMain = x => /^day:\d$/.test(x.src || '');
+export const ours = src => src === 'morning' || /^day:\d$/.test(src || '');
+
+/* ---------- where someone is now ---------- */
+const nums = c => c.coach || START;
+// What the main lift is for this person: the full movement as soon as they can do it.
+export function lift(k, c) {
+  const n = nums(c)[k]; if (k === 'squat') return 'squat';
+  if (k === 'push') return n < 5 && best('pushup', c.sessions) < 5 ? 'knee-pushup' : 'pushup';
+  if (!c.settings.bar) return ['table-row', 'bent-row', 'towel-row'].find(id => usable(BY_ID[id], c.settings)) || 'prone-y';
+  return n < 3 && best('pullup', c.sessions) < 3 ? 'negative-pullup' : 'pullup';
+}
+const sum = l => l.reduce((a, b) => a + b, 0), days = 864e5;
+// Total reps for the big day: about 5% more than last time, 8% if it felt easy. It holds when it felt too hard or was cut
+// short, and steps back after two weeks away.
+const SEED = { push: 4, squat: 2.5, pull: 2.5 }, GROW = { easy: 1.08, hard: 1 };
+export function volume(k, c, now) {
+  const id = lift(k, c), day = `day:${WEEK.findIndex(d => d.lift === k)}`, seed = Math.max(12, Math.round((nums(c)[k] || 5) * SEED[k]));
+  const past = c.sessions.filter(x => x.src === day && x.start < now).map(x => ({ x, n: sum(x.ex.find(e => e.id === id && !e.by)?.sets || []) })).filter(p => p.n).slice(-3); if (!past.length) return seed;
+  const last = past.at(-1), top = Math.max(...past.map(p => p.n));
+  if (now - last.x.start > 16 * days) return Math.max(12, Math.round(top * .85));
+  const g = last.n < top * .85 ? 1 : GROW[last.x.feel] || 1.05;
+  return Math.min(GOAL, g === 1 ? top : Math.max(top + 2, Math.round(top * g)));
+}
+// Most reps in one go: the best set on record, or a careful estimate from how far the big day has come.
+export function most(k, c, now) {
+  const n = nums(c)[k] || 5, seed = Math.max(12, Math.round(n * SEED[k]));
+  return Math.max(n, best(lift(k, c), c.sessions.filter(x => x.start < now)), Math.floor(n * (volume(k, c, now) / seed) ** (k === 'pull' ? .25 : .35)));
+}
+function big(k, c, now) {
+  const all = volume(k, c, now), size = Math.max(3, Math.round(most(k, c, now) * .55)), n = Math.max(3, Math.ceil(all / size)), low = Math.floor(all / n);
+  const per = Array.from({ length: n }, (_, i) => low + (i < all - low * n ? 1 : 0)); return { id: lift(k, c), sets: n, per, target: per[0], max: true };
+}
+// The rung last used on a ladder, one up if every set reached the top, one down if it was too hard to get near the bottom.
+function rung(name, c, now, used) {
+  const { by, rungs } = LADDERS[name], ok = rungs.filter(r => usable(BY_ID[r.id], c.settings)); if (!ok.length) return null;
+  let i = Math.max(0, ok.findLastIndex(r => r.need <= nums(c)[by]));
+  for (const x of [...c.sessions].reverse()) {
+    if (x.start >= now || isMorning(x) || x.mode === 'test') continue;
+    const vol = isMain(x) && WEEK[+x.src[4]].lift, e = x.ex.find(e => !e.by && !(vol && e.id === lift(vol, c)) && ok.some(r => r.id === e.id)); if (!e) continue;
+    const j = ok.findIndex(r => r.id === e.id), r = ok[j]; if (!isMain(x) && j < i) break; // an old, easier workout says nothing
+    i = e.sets.length >= 3 && e.sets.every(n => n >= r.hi) ? Math.min(ok.length - 1, j + 1) : x.feel === 'hard' && Math.max(...e.sets) < r.lo ? Math.max(0, j - 1) : j; break;
+  }
+  return [ok[i], ...ok.slice(0, i).reverse(), ...ok.slice(i + 1)].find(r => !used.has(r.id)) || null;
+}
+const weekNo = now => Math.round((weekStart(now) - new Date(2026, 11, 28)) / (7 * days));
+function mixed(name, c, now, used) {
+  if (EASY[name] && nums(c).push < 8) { const [id, r] = EASY[name].split(':'), [lo, hi] = r.split('-').map(Number); if (!used.has(id)) return { id, lo, hi }; }
+  const l = MIX[name].map(t => { const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, lo, hi }; }).filter(r => usable(BY_ID[r.id], c.settings) && !used.has(r.id));
+  const k = weekNo(now) * (name === 'side' ? 3 : 1) + (name === 'side' ? dow(now) : name === 'pushmix' ? dow(now) / 2 | 0 : 0); return l[((k % l.length) + l.length) % l.length] || null;
+}
+
+/* ---------- the workouts ---------- */
+// c = { sessions, settings, coach }. Returns what the player runs.
+export function main(c, now, d = dow(now)) {
+  const W = WEEK[d]; if (!W) return null; const used = new Set(W.lift ? [lift(W.lift, c)] : []), items = [];
+  const at = weekStart(now) + d * days + days / 2; // the same all day, and the same when looking ahead
+  for (const t of W.plan.split(' ')) {
+    if (t[0] === '*') { items.push(big(t.slice(1), c, now)); continue; }
+    let [name, sets] = t.split(':'), r = null; while (name && !r) { r = MIX[name] ? mixed(name, c, at, used) : rung(name, c, now, used); if (!r) name = INSTEAD[name]; }
+    if (r) { used.add(r.id); items.push({ id: r.id, sets: +sets, target: target(r.id, c.sessions.filter(x => !isMorning(x)), now, r.lo, r.hi) }); }
+  }
+  const w = { name: W.name, src: `day:${d}`, focus: 'full', mode: 'sets', rest: c.settings.rest, items, auto: true };
+  // As the big sets grow, the rest makes room for them.
+  if (minutes(w) > 48) for (const it of items) if (!it.per) it.sets = 2;
+  return w;
+}
+// Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Core on the five core days.
+export function morning(c, now, d = dow(now)) {
+  const size = (k, f, min, max) => Math.min(max, Math.max(min, Math.round(most(k, c, now) * f))), item = (id, n) => ({ id, sets: 3, target: n });
+  const pull = lift('pull', c), core = d < 5 ? item('plank', 30) : item('superman-hold', 30);
+  return { name: 'Morning workout', src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items: [item('squat', size('squat', .5, 8, 60)), item(lift('push', c), size('push', .5, 3, 40)), item(pull, size('pull', .35, 2, 12)), core] };
+}
+export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + w.rest; } return t; }, 0) + (warm ? 300 : 0)) / 60);
+export function status(c, now) {
+  const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), d = dow(now), am = t.some(isMorning), pm = t.some(isMain), rest = d > 5;
+  const next = !am && (new Date(now).getHours() < 12 || rest || pm) ? 'morning' : !pm && !rest ? 'main' : am ? null : 'morning';
+  return { am, pm, rest, next, other: next === 'morning' ? (!pm && !rest ? 'main' : null) : next === 'main' ? (am ? null : 'morning') : null };
+}
+
+/* ---------- numbers to aim for ---------- */
+// The whole week as planned on its first morning, counted the same way as real workouts.
+export function weekPlan(c, wk) {
+  const old = { ...c, sessions: c.sessions.filter(x => x.start < wk) }, now = wk + days / 2, ex = w => w.items.map(it => ({ id: it.id, sets: it.per || Array(it.sets).fill(it.target) }));
+  const l = []; for (let d = 0; d < 7; d++) for (const w of [morning(old, now, d), main(old, now, d)]) if (w) l.push({ start: wk + d * days + 6e7, end: 0, focus: 'full', ex: ex(w) });
+  return totals(l, wk, shiftWeek(wk, 1) + days);
+}
+// Reps of one lift: this week, and the most in a single workout.
+const KIN = { push: e => e.group === 'push' && !e.hold, pull: e => e.group === 'pull' && !e.hold && e.id !== 'scap-pull', squat: e => /squat/.test(e.id) && !e.hold };
+export const reps = (k, x) => sum(x.ex.filter(e => KIN[k](BY_ID[e.id]) && e.by !== 'sec').map(e => sum(e.sets) * (BY_ID[e.id].side ? 2 : 1)));
+export const road = sessions => Object.keys(NAMES).map(k => ({ k, name: NAMES[k], n: Math.max(0, ...sessions.map(x => reps(k, x))) }));

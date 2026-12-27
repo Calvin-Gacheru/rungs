@@ -3,11 +3,10 @@
 import { cleanHabits, summary, trainedDays, isOpen, count } from './habits.js';
 const keyOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+// The main workout, Monday to Saturday. The morning one doesn't count as done.
 export function train(data, sessions, now) {
-  const p = data?.program, k = keyOf(now), dow = (new Date(now).getDay() + 6) % 7, days = p?.days || data?.settings?.days;
-  if (sessions.some(x => keyOf(x.start) === k) || p?.paused || (p?.from && p.from > k)) return null;
-  if (Array.isArray(days) && days.length && !days.includes(dow) && !Object.values(p?.moved || {}).includes(k)) return null; // a rest day
-  return { title: 'Time to train', body: 'Today’s workout is ready. Open Rungs and press Start.', url: '#today', tag: 'train' };
+  if (new Date(now).getDay() === 0 || sessions.some(x => x.src !== 'morning' && keyOf(x.start) === keyOf(now))) return null;
+  return { title: 'Time to train', body: 'Your workout is ready. Open Rungs and press Start.', url: '#today', tag: 'train' };
 }
 export function habits(data, sessions, now) {
   const l = cleanHabits(data).habits, k = keyOf(now), { open } = summary(l, k, trainedDays(sessions)); if (!open.length) return null;
