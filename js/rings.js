@@ -2,7 +2,7 @@
 import * as H from './habits.js';
 import { dayKey } from './logic.js';
 import { allClosed } from './party.js';
-import { section, small, milestone, canBreak } from './free.js';
+import { section, milestone, canBreak } from './free.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, chips, options, sheet, toast, save, act, app } from './ui.js';
 
 const ART = {
@@ -23,12 +23,10 @@ function words(h, k, tr) {
   if (h.per < 7) { const w = H.inWeek(h, k, tr); return w < h.per || !s.streak ? `${w} of ${h.per} this week` : `${plural(s.streak, 'week')} in a row`; }
   return s.streak ? `${plural(s.streak, 'day')} in a row` : 'Start today';
 }
-const short = (h, k, tr) => { const s = H.stats(h, k, tr); return words(h, k, tr).includes(' of ') && !H.isDone(h, k, tr) && (h.goal > 1 || h.per < 7) ? words(h, k, tr).replace(' this week', '') : s.streak ? plural(s.streak, s.unit) : 'Not yet'; };
 const ringBtn = h => `<button class="ring" data-do="htick" data-id="${h.id}"><svg viewBox="0 0 124 124" aria-hidden="true"><circle class="track" cx="62" cy="62" r="${R}"/><circle class="fill" cx="62" cy="62" r="${R}" transform="rotate(-90 62 62)"/></svg>${art(h.icon)}</button>`;
 // Rings are updated in place, so they can fill smoothly.
 function dress(li, h, k, tr) {
-  const small = li.closest('.mini');
-  const n = H.count(h, k, tr), full = n >= h.goal, b = $('.ring', li), text = small ? short(h, k, tr) : words(h, k, tr);
+  const n = H.count(h, k, tr), full = n >= h.goal, b = $('.ring', li), text = words(h, k, tr);
   li.classList.toggle('full', full); $('.fill', li).style.strokeDasharray = `${C * Math.min(1, n / h.goal)} ${C}`; $('.fill', li).style.opacity = n ? 1 : 0;
   $('.how', li).textContent = text;
   b.setAttribute('aria-label', `${h.name}: ${full ? 'done today' : h.goal > 1 ? `${n} of ${h.goal} today` : 'not done today'}`); b.setAttribute('aria-pressed', full);
@@ -111,12 +109,5 @@ Object.assign(act, {
   },
 });
 // Left open overnight, the rings start the new day empty.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && /^#?(habits|today)?$/.test(location.hash) && shownDay && shownDay !== now() && !dlg.open) app.render(false); });
-// The rings on the Today screen: the same rings, small, in a row that scrolls sideways.
-export function row() {
-  const l = st().habits; shownDay = now();
-  if (!l.length && !st().breaks.length) return `<a class="promo" href="#habits"><strong>Add your habits</strong><span>Water, sleep, protein, or anything you like</span>${icon('right')}</a>`;
-  const open = [...l].sort((a, b) => H.isDone(a, shownDay, trained()) - H.isDone(b, shownDay, trained()));
-  return `<section class="mini"><div class="head"><h2>Habits</h2><a class="link" href="#habits" id="hsum"></a></div><ul class="rings">${open.map(h => `<li data-id="${h.id}">${ringBtn(h)}<span class="name" aria-hidden="true">${esc(h.name)}</span><span class="how"></span></li>`).join('')}${small()}</ul></section>`;
-}
-export function dressAll() { const tr = trained(); for (const li of main.querySelectorAll('.rings li[data-id]')) dress(li, find(li.dataset.id), shownDay, tr); if ($('#hsum')) head(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#habits' && shownDay && shownDay !== now() && !dlg.open) app.render(false); });
+function dressAll() { const tr = trained(); for (const li of main.querySelectorAll('.rings li[data-id]')) dress(li, find(li.dataset.id), shownDay, tr); if ($('#hsum')) head(); }
