@@ -8,9 +8,9 @@ export function swap(from, to) { st().swaps = C.setSwap(st().swaps, from, to); a
 // `done` gets the exercise now in place, or '' if it was taken out.
 export function swapSheet(it, { avoid = [], cardio = false, done }) {
   const from = it.was || it.id, was = BY_ID[from], list = C.options(from, { settings: cfg(), swaps: st().swaps }, { avoid, cardio, main: it.main });
-  sheet(`Swap ${BY_ID[it.id].name}`, `<p class="soft small" style="margin:4px 0 12px">This changes every workout that uses it.</p>
-    <div class="swaps">${list.map(o => `<button data-to="${o.id}">${figure(o.id)}<span><b>${BY_ID[o.id].name}</b><small>${{ '-1': 'Easier', 0: 'Similar', 1: 'Harder' }[o.step]}</small></span></button>`).join('')}</div>
-    <div class="row" style="margin-top:16px">${it.was ? `<button class="btn" data-to="${from}">Back to ${was.name}</button>` : ''}${it.main ? '' : '<button class="btn bad" data-to="">Remove</button>'}</div>`);
+  sheet(`Swap ${BY_ID[it.id].name}`, `<p class="soft small" style="margin:4px 0 12px">${cardio || was.group === 'cardio' ? 'All of these are cardio.' : 'All of these train the same main muscle.'} Your choice holds in every workout.</p>
+    ${[[-1, 'Easier'], [0, 'Same level'], [1, 'Harder']].map(([step, name]) => { const l = list.filter(o => o.step === step); return l.length ? `<h3 class="kind">${name}</h3><div class="swaps">${l.map(o => `<button data-to="${o.id}">${figure(o.id)}<b>${BY_ID[o.id].name}</b></button>`).join('')}</div>` : ''; }).join('')}
+    <div class="row foot">${it.was ? `<button class="btn" data-to="${from}">Back to ${was.name}</button>` : ''}${it.main ? '' : '<button class="btn bad" data-to="">Remove</button>'}</div>`);
   for (const b of dlg.querySelectorAll('[data-to]')) b.onclick = () => {
     const to = b.dataset.to; swap(from, to); dlg.close(); done(to);
     toast(to === from ? `${was.name} is back` : to ? `Swapped for ${BY_ID[to].name}` : `${BY_ID[it.id].name} removed`);
