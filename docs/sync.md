@@ -21,6 +21,7 @@ The rest of the app doesn't know sync exists. It touches shared files in two pla
 ## When you change the app
 
 - Keep those lines, `S.state`, `S.replace()`, `S.DEFAULTS` and `clean()`.
+- When you change `js/account.js` or `js/lock.js`, raise `?v=` in `index.html`, `js/lock.js` and `sw.js` together. Browsers can hold old copies for ten minutes, and a mix of versions won't start.
 - New fields in the saved state sync by themselves, as long as `clean()` keeps them. The workout in progress (`active`) stays on its device.
 - After changing exercises, `js/logic.js` or `js/review.js`, run `node scripts/bundle-review.mjs` and redeploy the `evening-review` function. Until then, the email skips exercises it doesn't know.
 
