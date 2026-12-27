@@ -65,3 +65,12 @@ test('old saves and old backup files load unchanged', () => {
   for (const k in v1.levels) assert.equal(c.levels[k], v1.levels[k]);
   for (const k in v1.settings) assert.equal(c.settings[k], v1.settings[k]);
 });
+test('what to announce while the app is asleep', () => {
+  const s = { bar: true, kit: [] }, sets = { start: 1, stage: 'main', mode: 'sets', phase: 'rest', until: 61000, pausedAt: 0, log: [{ i: 0, n: 8 }], items: [{ id: 'pushup', sets: 3, target: 10 }] };
+  assert.deepEqual(T.cues(sets, s, 1000), [{ in: 60000, title: 'Rest over', body: 'Push-up, set 2 of 3. Aim for 10 reps.' }]);
+  for (const x of [{ pausedAt: 5 }, { phase: 'set' }, { until: 500 }]) assert.deepEqual(T.cues({ ...sets, ...x }, s, 1000), []);
+  assert.equal(T.alive(sets, s, 1000), true); assert.equal(T.alive(sets, s, 61000 + 11 * 6e4), false); assert.equal(T.alive({ ...sets, pausedAt: 5 }, s, 1000), false);
+  const c = { start: 1, stage: 'main', mode: 'circuit', pausedAt: 0, log: [], items: [{ id: 'pushup' }, { id: 'squat' }], spec: { work: 40, rest: 20, rounds: 1, roundRest: 60 }, clock: { i: 0, end: 10000 } };
+  assert.deepEqual(T.cues(c, s, 0).map(x => [x.in / 1000, x.title, x.body]), [[10, 'Push-up', 'Go, 40 seconds'], [50, 'Rest', '20 seconds. Next: Squat'], [70, 'Squat', 'Go, 40 seconds'], [110, 'Time’s up', 'Workout done. Open Rungs to finish.']]);
+  assert.equal(T.cues(c, s, 60000).length, 2); assert.equal(T.alive(c, s, 109000), true); assert.equal(T.alive(c, s, 111000), false);
+});

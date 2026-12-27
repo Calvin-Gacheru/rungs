@@ -25,7 +25,7 @@ export function client() {
     sb = window.supabase.createClient(URL_, KEY, { auth: { storageKey: AUTH, flowType: 'implicit' } });
     // Don't await other Supabase calls inside this callback: the library holds a lock while it runs.
     sb.auth.onAuthStateChange((event, session) => {
-      const was = user?.id; user = session?.user ?? null;
+      const was = user?.id; user = session?.user ?? null; pass = session?.access_token || ''; if (user && !here) findPhone();
       if (event === 'PASSWORD_RECOVERY') { recovering = true; location.hash = '#settings'; }
       if (user && user.id !== was) setTimeout(sync); else if (!user) { prefs = null; status = ''; rem = null; }
       mount();
@@ -96,16 +96,33 @@ async function loadRem() {
     rem = { on: !!sub && p.data.some(x => x.endpoint === sub.endpoint), train: r.data?.train_at?.slice(0, 5) || '', habits: r.data?.habits_at?.slice(0, 5) || '', has: !!r.data }; mount();
   } catch (e) { console.info('Rungs reminders:', e?.message || e); }
 }
-async function phoneOn() {
+// Workout alerts. The request has to leave while the page is being put to sleep, so everything it needs is already at hand,
+// and it is the plain kind that browsers send without asking the server first.
+let pass = '', here = '', seq = 0, owed = null; // owed: asked for before the account had loaded
+const findPhone = () => phone.current().then(s => { here = s?.endpoint || ''; if (owed && here) book(owed.events, owed.from); }).catch(() => {});
+addEventListener('rungs:timer', e => book(e.detail, Date.now()));
+function book(events, from) {
+  if (!pass || !here) { owed = { events, from }; return; }
+  owed = null; const mine = seq = Math.max(Date.now(), seq + 1);
+  const go = again => fetch(URL_ + '/functions/v1/reminders', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ do: 'timer', jwt: pass, seq: mine, endpoint: here, events: events.map(x => ({ ...x, in: x.in - (Date.now() - from) })).filter(x => x.in >= 0) }) })
+    .then(r => { if (!r.ok) throw new Error(r.status); }).catch(err => { console.info('Rungs alert:', err.message); if (again && mine === seq) setTimeout(() => mine === seq && go(false), 1500); });
+  go(true);
+}
+addEventListener('rungs:alerts', e => {
+  if (!sb || !user) return e.detail(false, 'You’re offline. Try again when you’re connected.');
+  phoneOn({ train_at: null, habits_at: null }).then(() => e.detail(true), x => e.detail(false, x.plain ? `Alerts are off: ${x.message}.` : 'That didn’t work. Try again.'));
+});
+async function phoneOn(first = { train_at: '17:30', habits_at: '20:30' }) {
   let sub = await phone.subscribe(async () => { const r = await ask('key'); if (!r.ok) throw new Error('reminders aren’t available right now'); return (await r.json()).key; });
   if (!sub) throw Object.assign(new Error(phone.blocked() ? 'notifications for Rungs are turned off in your phone’s settings' : 'you need to allow notifications'), { plain: true });
   const { error } = await sb.from('push_subs').insert(phone.address(sub));
   if (error && error.code === '23505' && !(await sb.from('push_subs').select('endpoint').eq('endpoint', sub.endpoint)).data?.length) { await sub.unsubscribe(); throw new Error('this phone was registered to another account. Try once more'); }
   if (error && error.code !== '23505') throw error;
-  if (!rem?.has) ok(await sb.from('reminders').upsert({ train_at: '17:30', habits_at: '20:30', tz: zone() }, { onConflict: 'user_id' }));
+  if (!rem?.has) ok(await sb.from('reminders').upsert({ ...first, tz: zone() }, { onConflict: 'user_id', ignoreDuplicates: true }));
+  here = sub.endpoint;
   await loadRem();
 }
-async function phoneOff() { const sub = await phone.current().catch(() => null); if (!sub) return; await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+async function phoneOff() { here = ''; const sub = await phone.current().catch(() => null); if (!sub) return; await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
 const times = (id, v) => `<select id="ac-${id}"><option value="">Off</option>${hours(v)}</select>`;
 // The two parts fold. Reminders stay open until they're switched on.
 const folds = { rem: null, acc: false }, isOpen = k => (k === 'rem' ? folds.rem ?? !rem?.on : folds[k]);
@@ -119,7 +136,7 @@ function remView() {
   const head = '';
   if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'Add Rungs to your Home Screen first. In Safari, tap Share, then <b>Add to Home Screen</b>, and open it from there.' : 'This browser can’t show reminders.'}</p>`;
   if (!rem) return `${head}<p class="soft">Checking…</p>`;
-  if (!rem.on) return `${head}<p style="max-width:60ch">For workouts and habits you haven’t done yet.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications are blocked.</strong> Allow them for Rungs in your phone’s settings.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
+  if (!rem.on) return `${head}<p style="max-width:60ch">For workouts, habits, and your rest timer when you switch apps.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications are blocked.</strong> Allow them for Rungs in your phone’s settings.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
   return `${head}<div class="set" style="margin-top:12px"><label for="ac-rt"><h3>Workouts</h3><span class="soft small">Training days</span></label>${times('rt', rem.train)}</div>
     <div class="set"><label for="ac-rh"><h3>Open habits</h3><span class="soft small">Every day</span></label>${times('rh', rem.habits)}</div>
     <p class="soft small" style="margin-top:10px;max-width:60ch">To give a habit its own time, edit it on the Habits page.</p>
