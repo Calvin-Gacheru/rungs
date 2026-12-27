@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, createHmac, createDecipheriv, verify, createPublicKey, randomBytes } from 'node:crypto';
 import * as M from '../js/remind.js';
+import { cleanHabit } from '../js/habits.js';
 import * as P from '../supabase/functions/reminders/push.js';
 
 const sun = new Date(2026, 11, 27, 18).getTime(), mon = new Date(2026, 11, 28, 18).getTime(), h = (id, name, log = {}) => ({ id, name, icon: 'check', goal: 1, per: 7, log, at: {} });
@@ -18,6 +19,12 @@ test('the habit reminder names what’s left, and says nothing when all is done'
   assert.equal(M.habits({ habits: ['A', 'B', 'C'].map((n, i) => h(i + 1, n)) }, [], sun).body, 'A, B and C.');
   assert.equal(M.habits({ habits: ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => h(i + 1, n)) }, [], sun).body, 'A, B, C, D and 2 more.');
 });
+test('a habit with its own time is named, unless it’s done', () => {
+  const k = '2026-12-27', d = { habits: [{ ...h(1, 'Read'), rem: '18:00' }, { ...h(2, 'Water', { [k]: 3 }), goal: 8, rem: '18:00' }, h(3, 'Walk')] };
+  assert.equal(M.habit(d, [], sun, [1]).title, 'Read'); assert.equal(M.habit(d, [], sun, [2]).body, '3 of 8 so far today.'); assert.equal(M.habit(d, [], sun, [1, 2]).body, 'Read and Water.');
+  assert.equal(M.habit({ habits: [h(1, 'Read', { [k]: 1 })] }, [], sun, [1]), null); assert.equal(M.habit(d, [], sun, []), null); assert.equal(M.habit(d, [], sun, null), null);
+  assert.equal(cleanHabit(d.habits[0]).rem, '18:00'); assert.equal('rem' in cleanHabit({ ...h(1, 'A'), rem: '25:00' }), false);
+});
 test('a phone can read the message, and check who sent it', async () => {
   const ua = createECDH('prime256v1'); ua.generateKeys(); const auth = randomBytes(16), u = b => b.toString('base64url');
   const box = Buffer.from(await P.seal('{"title":"Hé"}', u(ua.getPublicKey()), u(auth))), mac = (k, d) => createHmac('sha256', k).update(d).digest();
@@ -31,5 +38,5 @@ test('a phone can read the message, and check who sent it', async () => {
 });
 test('the reminder function’s bundled copy matches the app', async () => {
   const B = await import('../supabase/functions/reminders/lib.js'), d = { habits: [h(1, 'Water'), h(2, 'Read')] };
-  assert.deepEqual(B.habits(d, [], sun), M.habits(d, [], sun)); assert.deepEqual(B.train(d, [], mon), M.train(d, [], mon)); assert.equal(typeof B.wallTime(sun, 'Africa/Nairobi'), 'number');
+  assert.deepEqual(B.habits(d, [], sun), M.habits(d, [], sun)); assert.deepEqual(B.train(d, [], mon), M.train(d, [], mon)); assert.deepEqual(B.habit(d, [], sun, [1]), M.habit(d, [], sun, [1])); assert.equal(typeof B.wallTime(sun, 'Africa/Nairobi'), 'number');
 });

@@ -1,5 +1,5 @@
 // Habit rules, kept apart from the screen: what counts as done, streaks, checking saved habits, and combining two devices.
-// A habit is { id, name, icon, goal: times a day, per: days a week, auto: 'workout' ticks it from saved workouts,
+// A habit is { id, name, icon, goal: times a day, per: days a week, auto: 'workout' ticks it from saved workouts, rem: 'HH:MM' for its own phone reminder,
 //   log: { day: times }, at: { day: ms } }. `at` dates the latest ticks, so two devices can be combined day by day.
 import { cleanBreaks, joinBreaks } from './breaks.js';
 
@@ -7,7 +7,7 @@ export const ICONS = ['workout', 'water', 'protein', 'stretch', 'sleep', 'nodrin
 export const IDEAS = [['Workout', 'workout', 1, 4, 'workout'], ['Water', 'water', 8, 7], ['Protein meals', 'protein', 3, 7], ['Stretch', 'stretch', 1, 7], ['In bed by 10:30', 'sleep', 1, 7], ['No soda', 'nodrink', 1, 7],
   ['Read 10 pages', 'book', 1, 7], ['Walk 20 minutes', 'walk', 1, 7], ['Fruit and vegetables', 'fruit', 1, 7], ['Quiet time', 'calm', 1, 7]];
 export const MAX = 24, KEEP = 14; // most habits at once, and how many latest ticks keep their date
-const DAY = /^\d{4}-\d\d-\d\d$/;
+const DAY = /^\d{4}-\d\d-\d\d$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const noon = k => new Date(`${k}T12:00`);
 const keyOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -62,7 +62,7 @@ export function cleanHabit(h) {
   const name = typeof h?.name === 'string' ? h.name.trim().slice(0, 40) : '';
   if (!name || !Number.isFinite(h.id)) return null;
   const days = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => DAY.test(k) && !isNaN(noon(k)) && ok(v)));
-  return trim({ id: h.id, name, icon: ICONS.includes(h.icon) ? h.icon : 'check', goal: int(h.goal, 1, 20, 1), per: int(h.per, 1, 7, 7), ...(h.auto === 'workout' && { auto: 'workout' }),
+  return trim({ id: h.id, name, icon: ICONS.includes(h.icon) ? h.icon : 'check', goal: int(h.goal, 1, 20, 1), per: int(h.per, 1, 7, 7), ...(h.auto === 'workout' && { auto: 'workout' }), ...(TIME.test(h.rem) && { rem: h.rem }),
     log: days(h.log, v => Number.isInteger(v) && v >= 0 && v <= 99), at: days(h.at, v => Number.isFinite(v) && v > 0) });
 }
 const cleanGone = l => (Array.isArray(l) ? l.filter(Number.isFinite) : []);

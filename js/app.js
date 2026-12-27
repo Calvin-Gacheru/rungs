@@ -40,6 +40,7 @@ function settings() {
 }
 /* ---------- actions ---------- */
 Object.assign(act, {
+  bell: () => dispatchEvent(new Event('rungs:bell')),
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)).then(ok => { if (!ok) return; st().backupAt = st().sessions.length; save(); toast('Backup saved'); render(false); }),
   noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { dropDraft(); st().setup = true; save(); location.hash = '#today'; render(); },
   import: () => $('#file').click(),

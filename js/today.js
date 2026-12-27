@@ -27,7 +27,7 @@ function strip(o) {
 }
 const link = (t, h) => `<a class="btn" href="#${h}">${t}</a>`;
 // The whole day on one phone screen: today's workout and one button. Tapping the date shows the week.
-const hero = (o, title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${strip(o)}
+const hero = (o, title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span><button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip(o)}
   <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`, others = link('Other workouts', 'quick');
 const minsOf = w => (w.mode === 'sets' ? L.estimate({ items: w.items, rest: w.rest ?? cfg().rest }) : Math.round((w.spec.rounds * w.items.length * (w.spec.work + w.spec.rest) + (w.spec.rounds - 1) * w.spec.roundRest) / 60));

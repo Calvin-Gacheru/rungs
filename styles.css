@@ -262,5 +262,7 @@ input[type=datetime-local]{min-height:46px;border:2px solid var(--line);border-r
 @media(max-width:759px){.trial .row .f{flex:none}.trial .row .btn{flex:1;min-width:0;font-size:14px;padding-inline:8px}}
 @media(max-width:374px){.trial .row{flex-wrap:wrap}}
 @media(max-width:759px){.day{min-height:calc(100dvh - 64px - env(safe-area-inset-bottom));display:grid}.day:not(:last-child){min-height:calc(100dvh - 116px - env(safe-area-inset-bottom))}.day>.wrap{display:flex;flex-direction:column;width:100%}.day .hero{flex:1;grid-template-rows:auto minmax(120px,1fr) auto}.day .hero .fig{height:0;min-height:100%;max-height:none}body:has(.day){padding-bottom:calc(64px + env(safe-area-inset-bottom))}.day+.wrap>.more-opts:first-child>summary{border-top:0}}
-.day .date button{border:0;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:6px;min-height:44px;padding:0}.day .date button svg{width:18px;height:18px;rotate:90deg}.day .date button[aria-expanded=true] svg{rotate:-90deg}
+.day .date>button{border:0;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:6px;min-height:44px;padding:0}.day .date>button svg{width:18px;height:18px;rotate:90deg}.day .date>button[aria-expanded=true] svg{rotate:-90deg}
 @media(max-width:759px){.day .hero{grid-template-rows:minmax(120px,1fr) auto auto;row-gap:16px}.day .hero .fig{order:-1}}
+.day .date span{display:flex;gap:6px}
+#toast button{white-space:nowrap}

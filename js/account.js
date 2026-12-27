@@ -110,13 +110,19 @@ const times = (id, v) => `<select id="ac-${id}"><option value="">Off</option>${h
 // The two parts fold. Reminders stay open until they're switched on.
 const folds = { rem: null, acc: false }, isOpen = k => (k === 'rem' ? folds.rem ?? !rem?.on : folds[k]);
 const fold = (k, t, body) => `<details class="more-opts" data-f="${k}" ${isOpen(k) ? 'open' : ''}><summary>${t}</summary>${body}</details>`;
+// The bell on Today, and habits with a time, lead here.
+addEventListener('rungs:bell', () => {
+  folds.rem = true; if (location.hash !== '#settings') location.hash = '#settings';
+  setTimeout(() => { const d = $('#account details[data-f=rem]'); if (d) d.open = true; $('#account')?.scrollIntoView({ block: 'start' }); }, 80);
+});
 function remView() {
   const head = '';
   if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'On an iPhone, reminders work once Rungs is on your Home Screen. In Safari, tap Share, then <b>Add to Home Screen</b>. Open Rungs from there and come back to this page.' : 'This browser can’t show reminders. Try Chrome, Edge or Safari.'}</p>`;
   if (!rem) return `${head}<p class="soft">Checking…</p>`;
-  if (!rem.on) return `${head}<p style="max-width:60ch">A nudge to train on your training days, and one in the evening if habits are still open. Quiet when you’ve already done them.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications for Rungs are blocked.</strong> Allow them in your phone’s settings first.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
+  if (!rem.on) return `${head}<p style="max-width:60ch">A nudge to train on your training days, one in the evening if habits are still open, and any habit at its own time. Quiet when you’ve already done them.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications for Rungs are blocked.</strong> Allow them in your phone’s settings first.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
   return `${head}<div class="set" style="margin-top:12px"><label for="ac-rt"><h3>Time to train</h3><span class="soft small">Training days only, if you haven’t trained yet</span></label>${times('rt', rem.train)}</div>
     <div class="set"><label for="ac-rh"><h3>Habits left</h3><span class="soft small">Only if some are still open</span></label>${times('rh', rem.habits)}</div>
+    <p class="soft small" style="margin-top:10px;max-width:60ch">For one habit at its own time, tap its name on the Habits page, then Change habit.</p>
     <div class="row" style="margin-top:12px">${btn('rtest', 'Send a test')}${btn('roff', 'Turn off on this phone', 'link')}</div>`;
 }
 
