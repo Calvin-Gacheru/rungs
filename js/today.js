@@ -44,7 +44,7 @@ export function today() {
 export function session() {
   const k = !st().active && C.status(coached(), Date.now()).next; if (!k) return false; const w = build(k);
   main.innerHTML = `<div class="wrap"><section class="sec">${back('today', 'Today')}<h1 style="margin-bottom:8px">${w.name}</h1><p class="soft" style="margin-bottom:14px">About ${mins(w)} minutes</p>
-    <ol class="plan">${w.items.map(it => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${dose(w, it)}${BY_ID[it.id].side ? ' each side' : ''}</p></div></li>`).join('')}</ol></section><div class="finish"><button class="btn solid" data-do="coach" data-k="${k}">Start</button></div></div>`;
+    <ol class="plan">${w.items.map(it => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${dose(w, it)}</p></div></li>`).join('')}</ol></section><div class="finish"><button class="btn solid" data-do="coach" data-k="${k}">Start</button></div></div>`;
   return true;
 }
 Object.assign(act, {
