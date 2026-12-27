@@ -34,12 +34,13 @@ export function save() { S.save(); if (S.saveFailed) toast('This browser is bloc
 
 export const back = (h, t) => `<a class="back" href="#${h}">${icon('left')}${t}</a>`;
 export const closeBtn = () => `<button type="button" class="icon" data-do="close" aria-label="Close">${icon('close')}</button>`;
-export function sheet(title, body) { dlg.onclick = null; dlg.innerHTML = `<div class="head"><h2>${esc(title)}</h2>${closeBtn()}</div>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+export function sheet(title, body) { dlg.onclick = null; dlg.classList.remove('alert'); dlg.innerHTML = `<div class="head"><h2>${esc(title)}</h2>${closeBtn()}</div>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 export function confirmBox(title, text, yes, fn) {
   dlg.onclick = null;
   dlg.innerHTML = `<h2>${esc(title)}</h2><p style="margin:12px 0 20px">${esc(text)}</p><div class="row"><button class="btn solid" id="yes">${esc(yes)}</button><button class="btn" data-do="close">Cancel</button></div>`;
-  $('#yes').onclick = () => { dlg.close(); fn(); }; if (!dlg.open) dlg.showModal();
+  $('#yes').onclick = () => { dlg.close(); fn(); }; dlg.classList.add('alert'); if (!dlg.open) dlg.showModal(); dlg.tabIndex = -1; dlg.focus({ preventScroll: true }); // nothing dangerous starts out selected
 }
+dlg.addEventListener('close', () => dlg.classList.remove('alert'));
 // Hands a file to the person: the share sheet on phones (iPhone web apps can't download), a download elsewhere.
 export async function saveFile(name, type, text) {
   const file = new File([text], name, { type });
