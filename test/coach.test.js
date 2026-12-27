@@ -48,6 +48,16 @@ test('what comes next: morning before noon, then the main workout, and only morn
   assert.deepEqual(s(at(0, 7)), ['morning', 'main']); assert.deepEqual(s(at(0, 8), am(0)), ['main', null]); assert.deepEqual(s(at(0, 18)), ['main', 'morning']); assert.deepEqual(s(at(0, 20), pm(0)), ['morning', null]); assert.deepEqual(s(at(0, 20), am(0), pm(0)), [null, null]);
   assert.deepEqual(s(at(6, 18)), ['morning', null]); assert.deepEqual(s(at(6, 18), am(6)), [null, null]);
 });
+test('two evenings open with hard, low-rep sets and long rests, kept apart from the other sets', () => {
+  const w = [1, 5].map(d => C.main(me(), mon + d * D)), ids = w.flatMap(x => x.items.filter(i => i.hard).map(i => i.id));
+  assert.deepEqual(ids, ['l-pullup', 'archer-pushup', 'box-pistol']); for (const x of w) for (const i of x.items.slice(0, 2)) assert.ok(i.rest >= 75 && (!i.hard || i.sets === 4 && i.target <= 6));
+  const sat = mon + 5 * D, c = n => me({ sessions: [{ ...save(w[1], sat), ex: [{ id: 'archer-pushup', sets: Array(4).fill(n) }] }] });
+  assert.equal(C.main(c(4), sat + 7 * D).items[0].target, 5); assert.equal(C.main(c(6), sat + 7 * D).items[0].id, 'one-arm-pushup'); assert.equal(C.main(c(6), sat + 5 * D).items[0].id, 'decline-pushup');
+});
+test('no evening piles up pushing, and pulling is close behind over the week', () => {
+  const n = (d, g) => C.main(me(), mon + d * D).items.filter(i => g.includes(BY_ID[i.id].group)).reduce((a, i) => a + i.sets, 0), all = g => [0, 1, 2, 3, 4, 5].map(d => n(d, g));
+  const push = all(['push', 'dips']), pull = all(['pull', 'row']); assert.ok(Math.max(...push) <= 11, push); assert.ok(pull.reduce((a, b) => a + b) >= push.reduce((a, b) => a + b) * .75, `${push} ${pull}`);
+});
 test('numbers are checked before they are trusted', () => {
   assert.deepEqual(C.cleanCoach({ push: 20, pull: 12, squat: 40, x: 1 }), { push: 20, pull: 12, squat: 40 }); for (const x of [null, {}, { push: -1, pull: 1, squat: 1 }, { push: '20', pull: 1, squat: 1 }]) assert.equal(C.cleanCoach(x), null);
 });

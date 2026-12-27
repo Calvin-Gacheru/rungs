@@ -127,7 +127,7 @@ function setsView(a) {
     ${nextUp(e.id, `Set ${k.s + 1} of ${it.sets}, ${goal} ${unit(e)}`)}<div class="row"><button class="link" data-do="undo">Undo last set</button><button class="link" data-do="pause">Pause</button></div><div id="away"></div>`;
   else {
     a.value ??= goal;
-    b = `${figure(e.id, { move: true, label: e.name })}<div><h1>${e.name}</h1><p style="margin-top:6px">Set ${k.s + 1} of ${it.sets}. ${last ? `As many as you can, at least ${goal}.` : `Aim for ${goal} ${unit(e)}.`}</p></div>
+    b = `${figure(e.id, { move: true, label: e.name })}<div><h1>${e.name}</h1><p style="margin-top:6px">Set ${k.s + 1} of ${it.sets}. ${last ? `As many as you can, at least ${goal}.` : ours(a.src) && a.src !== 'morning' && !it.per && !e.hold ? `Aim for ${goal} or more${e.side ? ' each side' : ''}.<br>Stop with 1 to 3 good reps left.` : `Aim for ${goal} ${unit(e)}.`}</p></div>
     ${a.phase === 'hold' ? `<div class="big clock" id="clock" role="timer">0</div><button class="btn go" data-do="stophold">Stop and log</button>` : `
     <div class="count"><button data-do="less" aria-label="One less">−</button><output class="big" id="val" aria-live="polite">${a.value}</output><button data-do="plus" aria-label="One more">+</button></div>
     ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">Start timer</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}

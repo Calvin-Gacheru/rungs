@@ -12,6 +12,10 @@ export const cleanCoach = c => (c && typeof c === 'object' && ['push', 'pull', '
 // Reaching the top of the range in every set moves on to the next one.
 const L = (by, text) => ({ by, rungs: text.split(' ').map(t => { const [id, need, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, need: +need, lo, hi }; }) });
 const LADDERS = {
+  // The strength ladders: few reps of something hard, with long rests.
+  heavypull: L('pull', 'negative-pullup:0:3-6 chinup:2:3-6 pullup:6:3-6 l-pullup:10:3-6 archer-pullup:18:3-6'),
+  heavypush: L('push', 'knee-pushup:0:4-8 pushup:5:4-8 decline-pushup:12:5-8 archer-pushup:18:3-6 one-arm-pushup:50:3-6'),
+  heavyleg: L('squat', 'assisted-squat:0:6-10 split-squat:15:6-10 bulgarian-squat:25:5-8 box-pistol:35:4-8 shrimp-squat:60:4-8 pistol-squat:90:3-8'),
   press: L('push', 'incline-pushup:0:8-15 knee-pushup:4:8-15 decline-pushup:12:10-20 archer-pushup:35:6-12 one-arm-pushup:80:3-8'),
   narrow: L('push', 'knee-pushup:0:6-12 diamond-pushup:10:8-18 planche-pushup:40:5-12'),
   shoulders: L('push', 'shoulder-tap:0:8-16 pike-pushup:8:8-16 handstand-pushup:50:3-8'),
@@ -33,16 +37,16 @@ const MIX = {
   side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'russian-twist:12-25', 'scissor-kick:10-20'],
   legmix: ['step-up:10-18', 'lateral-lunge:8-14', 'curtsy-lunge:8-14', 'sumo-squat:15-30'],
 }, EASY = { pushmix: 'knee-pushup:6-12' };
-const INSTEAD = { pull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
+const INSTEAD = { heavypull: 'row', pull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
 
-// Monday to Saturday. `*push` is the big set of the week for that lift. Exercises run in pairs, so one part rests while the other works.
+// Monday to Saturday. `*push` is the big set of the week for that lift, and `!` marks a strength exercise with long rests. Exercises run in pairs, so one part rests while the other works.
 export const WEEK = [
-  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 pushmix:3 rear:3 hang:3 brace:2', lift: 'push' },
-  { name: 'Pull and core', plan: 'pull:4 dip:3 row:3 side:3 chin:3 hang:3 rear:3 brace:2' },
+  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 rear:3 hinge:3 hang:3 brace:2', lift: 'push' },
+  { name: 'Pull strength', plan: '!heavypull:4 side:3 row:3 dip:3 chin:3 hang:3 rear:3 brace:2' },
   { name: 'Squat day', plan: '*squat chin:3 shoulders:3 rear:3 pushmix:3 side:3 calf:3 brace:2', lift: 'squat' },
-  { name: 'Push and core', plan: 'press:4 rear:3 narrow:3 hang:3 dip:3 hinge:3 side:3 brace:2' },
-  { name: 'Pull-up day', plan: '*pull single:3 row:3 pushmix:3 hinge:3 calf:3 hang:3 brace:2', lift: 'pull' },
-  { name: 'Legs and shoulders', plan: 'single:4 shoulders:4 legmix:3 press:3 hinge:3 rear:3 calf:3' },
+  { name: 'Push and core', plan: 'press:4 row:3 narrow:3 hang:3 dip:3 hinge:3 side:3 brace:2' },
+  { name: 'Pull-up day', plan: '*pull pushmix:3 row:3 hinge:3 calf:3 hang:3 brace:2', lift: 'pull' },
+  { name: 'Push and leg strength', plan: '!heavypush:4 !heavyleg:4 shoulders:3 row:3 legmix:3 hinge:3 calf:3' },
 ];
 export const dow = t => (new Date(t).getDay() + 6) % 7;
 const isMorning = x => x.src === 'morning', isMain = x => /^day:\d$/.test(x.src || '');
@@ -78,11 +82,15 @@ function big(k, c, now) {
   const all = volume(k, c, now), size = Math.max(3, Math.round(most(k, c, now) * .55)), n = Math.max(3, Math.ceil(all / size)), low = Math.floor(all / n);
   const per = Array.from({ length: n }, (_, i) => low + (i < all - low * n ? 1 : 0)); return { id: lift(k, c), sets: n, per, target: per[0], max: true };
 }
+// Strength sets are kept apart from everything else, so three hard reps never set the target for a set of twelve.
+const HEAVY = WEEK.map(d => d.plan.split(' ').filter(t => t[0] === '!').map(t => t.slice(1).split(':')[0]));
+const strong = x => (isMain(x) ? HEAVY[+x.src[4]] || [] : []).map(n => ({ n, e: x.ex.find(e => !e.by && LADDERS[n].rungs.some(r => r.id === e.id)) })).filter(h => h.e);
+const only = (name, l) => (/^heavy/.test(name) ? l.map(x => ({ ...x, ex: strong(x).filter(h => h.n === name).map(h => h.e) })).filter(x => x.ex.length) : l.map(x => { const h = strong(x).map(y => y.e); return h.length ? { ...x, ex: x.ex.filter(e => !h.includes(e)) } : x; }));
 // The rung last used on a ladder, one up if every set reached the top, one down if it was too hard to get near the bottom.
 function rung(name, c, now, used) {
   const { by, rungs } = LADDERS[name], ok = rungs.filter(r => usable(BY_ID[r.id], c.settings)); if (!ok.length) return null;
   let i = Math.max(0, ok.findLastIndex(r => r.need <= nums(c)[by]));
-  for (const x of [...c.sessions].reverse()) {
+  for (const x of only(name, c.sessions).reverse()) {
     if (x.start >= now || isMorning(x) || x.mode === 'test') continue;
     const vol = isMain(x) && WEEK[+x.src[4]].lift, e = x.ex.find(e => !e.by && !(vol && e.id === lift(vol, c)) && ok.some(r => r.id === e.id)); if (!e) continue;
     const j = ok.findIndex(r => r.id === e.id), r = ok[j]; if (!isMain(x) && j < i) break; // an old, easier workout says nothing
@@ -104,21 +112,23 @@ export function main(c, now, d = dow(now)) {
   const at = weekStart(now) + d * days + days / 2; // the same all day, and the same when looking ahead
   for (const t of W.plan.split(' ')) {
     if (t[0] === '*') { items.push(big(t.slice(1), c, now)); continue; }
-    let [name, sets] = t.split(':'), r = null; while (name && !r) { r = MIX[name] ? mixed(name, c, at, used) : rung(name, c, now, used); if (!r) name = INSTEAD[name]; }
-    if (r) { used.add(r.id); items.push({ id: r.id, sets: +sets, target: target(r.id, c.sessions.filter(x => !isMorning(x)), now, r.lo, r.hi) }); }
+    const hard = t[0] === '!'; let [name, sets] = t.replace('!', '').split(':'), r = null; while (name && !r) { r = MIX[name] ? mixed(name, c, at, used) : rung(name, c, now, used); if (!r) name = INSTEAD[name]; }
+    if (r) { used.add(r.id); items.push({ id: r.id, sets: +sets, target: target(r.id, only(name, c.sessions.filter(x => !isMorning(x))), now, r.lo, r.hi), ...(hard && { hard }) }); }
   }
+  // The strength exercise and its partner take turns, so the same muscles get about three minutes between hard sets.
+  if (items[0]?.hard) for (const it of items.slice(0, 2)) it.rest = Math.max(75, c.settings.rest);
   const w = { name: W.name, src: `day:${d}`, focus: 'full', mode: 'sets', rest: c.settings.rest, items, auto: true };
   // As the big sets grow, the rest makes room for them.
-  if (minutes(w) > 48) for (const it of items) if (!it.per) it.sets = 2;
+  if (minutes(w) > 48) for (const it of items) if (!it.per && !it.hard) it.sets = 2;
   return w;
 }
 // Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Core on the five core days.
 export function morning(c, now, d = dow(now)) {
   const size = (k, f, min, max) => Math.min(max, Math.max(min, Math.round(most(k, c, now) * f))), item = (id, n) => ({ id, sets: 3, target: n });
   const pull = lift('pull', c), core = d < 5 ? item('plank', 30) : item('superman-hold', 30);
-  return { name: 'Morning workout', src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items: [item('squat', size('squat', .5, 8, 60)), item(lift('push', c), size('push', .5, 3, 40)), item(pull, size('pull', .35, 2, 12)), core] };
+  return { name: 'Morning workout', src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items: [item('squat', size('squat', .5, 8, 60)), item(lift('push', c), size('push', .6, 3, 40)), item(pull, size('pull', .35, 2, 12)), core] };
 }
-export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + w.rest; } return t; }, 0) + (warm ? 300 : 0)) / 60);
+export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60);
 export function status(c, now) {
   const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), d = dow(now), am = t.some(isMorning), pm = t.some(isMain), rest = d > 5;
   const next = !am && (new Date(now).getHours() < 12 || rest || pm) ? 'morning' : !pm && !rest ? 'main' : am ? null : 'morning';
