@@ -7,7 +7,7 @@ import { player, stopPlayer, wakeUp } from './player.js';
 import { timer } from './builder.js';
 import { today, forget } from './today.js';
 import { programs, program, tick } from './plans.js';
-import { setup, SAFETY } from './setup.js';
+import { setup, settle, dropDraft, SAFETY } from './setup.js';
 import { workouts, workout, routine } from './browse.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { stopCharts } from './charts.js';
@@ -41,7 +41,7 @@ function settings() {
 /* ---------- actions ---------- */
 Object.assign(act, {
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)).then(ok => { if (!ok) return; st().backupAt = st().sessions.length; save(); toast('Backup saved'); render(false); }),
-  noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { st().setup = true; save(); location.hash = '#today'; render(); },
+  noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { dropDraft(); st().setup = true; save(); location.hash = '#today'; render(); },
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
   wipe: () => confirmBox('Erase everything?', 'All workouts, habits, rungs and settings will be deleted, here and in your account. Download a backup first if you might want them.', 'Erase', () => { const old = st(); S.reset(); S.replace(swapIn(st(), Date.now(), old)); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); }),
@@ -49,6 +49,7 @@ Object.assign(act, {
 
 /* ---------- routes ---------- */
 function render(top = true) {
+  settle();
   stopPlayer(); stopCharts(); stopTest(); document.body.classList.remove('playing');
   const h = location.hash.slice(1) || 'today'; let sec = h.split('-')[0];
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) move(h.slice(5));

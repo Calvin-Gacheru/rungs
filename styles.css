@@ -196,3 +196,5 @@ label.f{display:grid;gap:6px;font-weight:700}label.f>*{font-weight:400;width:100
 .tiles.three{grid-template-columns:repeat(3,1fr)}.month .part{box-shadow:inset 0 0 0 2px var(--data)}.month .on.today{outline-offset:2px}
 .pics span{width:52px;padding:0}.pics svg{width:26px;height:26px}
 body:has(.rings){background:var(--court)}
+/* the button that finishes the first questions stays in view above the tab bar */
+.finish{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:4;background:var(--bg);border-top:2px solid var(--line);margin-inline:-18px;padding:12px 18px}.finish .btn{min-height:56px}.finish .solid{flex:1;font-size:18px}@media(min-width:760px){.finish{bottom:0}.finish .solid{flex:none}}
