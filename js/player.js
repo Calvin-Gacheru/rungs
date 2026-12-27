@@ -22,7 +22,7 @@ export function start(w) {
   if (st().active) confirmBox('Replace the workout in progress?', `${st().active.name || 'Your current workout'} isn’t finished. It will be discarded.`, 'Replace it', go); else go();
 }
 // On opening the app, a rest or a timer that is still running carries on. Anything else is paused at the last moment it was on screen.
-export function wakeUp() { const a = st().active; if (!a) return; if (!a.stage) Object.assign(a, { stage: a.phase === 'warm' ? 'intro' : 'main', mode: 'sets', idle: 0, phase: a.phase === 'warm' ? 'set' : a.phase }); if (T.alive(a, cfg(), Date.now())) history.replaceState(null, '', '#workout'); else if (a.stage !== 'intro' && a.stage !== 'ask') T.pause(a, Math.min(Date.now(), S.seen.get() || Date.now())); save(); }
+export function wakeUp() { const a = st().active; if (!a) return; if (!a.stage) Object.assign(a, { stage: a.phase === 'warm' ? 'intro' : 'main', mode: 'sets', idle: 0, phase: a.phase === 'warm' ? 'set' : a.phase }); if (T.alive(a, cfg(), Date.now())) { armed = 1; history.replaceState(null, '', '#workout'); } else if (a.stage !== 'intro' && a.stage !== 'ask') T.pause(a, Math.min(Date.now(), S.seen.get() || Date.now())); save(); }
 export function stopPlayer() { clearInterval(tickT); stayAwake(false); disarm(); }
 // Alerts from the server, for when the phone puts this page to sleep. A rest is booked as it starts and called off just before
 // it ends if the app is still on screen; everything else is booked on the way out. account.js does the sending.

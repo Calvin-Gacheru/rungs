@@ -98,14 +98,16 @@ async function loadRem() {
 }
 // Workout alerts. The request has to leave while the page is being put to sleep, so everything it needs is already at hand,
 // and it is the plain kind that browsers send without asking the server first.
-let pass = '', here = '', seq = 0;
-const findPhone = () => phone.current().then(s => { here = s?.endpoint || ''; }).catch(() => {});
-addEventListener('rungs:timer', e => {
-  if (!pass || !here) return; const mine = seq = Math.max(Date.now(), seq + 1), from = Date.now();
-  const go = again => fetch(URL_ + '/functions/v1/reminders', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ do: 'timer', jwt: pass, seq: mine, endpoint: here, events: e.detail.map(x => ({ ...x, in: x.in - (Date.now() - from) })).filter(x => x.in >= 0) }) })
+let pass = '', here = '', seq = 0, owed = null; // owed: asked for before the account had loaded
+const findPhone = () => phone.current().then(s => { here = s?.endpoint || ''; if (owed && here) book(owed.events, owed.from); }).catch(() => {});
+addEventListener('rungs:timer', e => book(e.detail, Date.now()));
+function book(events, from) {
+  if (!pass || !here) { owed = { events, from }; return; }
+  owed = null; const mine = seq = Math.max(Date.now(), seq + 1);
+  const go = again => fetch(URL_ + '/functions/v1/reminders', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ do: 'timer', jwt: pass, seq: mine, endpoint: here, events: events.map(x => ({ ...x, in: x.in - (Date.now() - from) })).filter(x => x.in >= 0) }) })
     .then(r => { if (!r.ok) throw new Error(r.status); }).catch(err => { console.info('Rungs alert:', err.message); if (again && mine === seq) setTimeout(() => mine === seq && go(false), 1500); });
   go(true);
-});
+}
 addEventListener('rungs:alerts', e => {
   if (!sb || !user) return e.detail(false, 'You’re offline. Try again when you’re connected.');
   phoneOn({ train_at: null, habits_at: null }).then(() => e.detail(true), x => e.detail(false, x.plain ? `Alerts are off: ${x.message}.` : 'That didn’t work. Try again.'));
