@@ -5,7 +5,7 @@
 import { joinAll } from './habits.js';
 
 const LOCAL_ONLY = ['v', 'sessions', 'active']; // everything else in the saved state follows the account
-export const profile = s => Object.fromEntries(Object.entries(s).filter(([k, v]) => !LOCAL_ONLY.includes(k) && !(/^(habits|breaks|coach)/.test(k) && (k === 'coach' ? !v : !v?.length)))); // no habits yet reads the same as a copy of the app from before habits
+export const profile = s => Object.fromEntries(Object.entries(s).filter(([k, v]) => !LOCAL_ONLY.includes(k) && !(/^(habits|breaks|coach|swaps)/.test(k) && (k === 'coach' || k === 'swaps' ? !v : !v?.length)))); // no habits yet reads the same as a copy of the app from before habits
 // Things a person makes. On a device's first sign-in they join what's in the account instead of being replaced by it.
 const JOIN = { routines: x => x.id, favs: x => x, body: x => x.d };
 const body = ({ id, ...x }) => x;

@@ -5,6 +5,7 @@ import { BY_ID } from './exercises.js';
 import * as L from './logic.js';
 import * as T from './timers.js';
 import { ours } from './coach.js';
+import { swapSheet } from './edit.js';
 import * as S from './store.js';
 import * as phone from './phone.js';
 import { figure, animate } from './figure.js';
@@ -13,7 +14,7 @@ import { confetti, shareBtn } from './party.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, icon, chips, clockText, toast, save, confirmBox, act, app } from './ui.js';
 
 let tickT, lastSec, spoke;
-const steps = a => L.order(a.items, a.own), curStep = a => steps(a)[a.log.length], isTimed = a => a.stage === 'warm' || a.stage === 'cool' || (a.stage === 'main' && a.mode !== 'sets');
+const steps = a => L.order(a.items, a.own), curStep = a => steps(a)[a.log.length], isTimed = a => a.stage === 'warm' || a.stage === 'cool' || a.stage === 'cardio' || (a.stage === 'main' && a.mode !== 'sets');
 const lower = s => s[0].toLowerCase() + s.slice(1);
 export const dose = (a, it) => { const e = BY_ID[it.id]; return a.mode === 'sets' ? (it.per ? `${it.per.reduce((x, y) => x + y, 0)} ${unit(e)} in ${it.sets} sets` : `${it.sets} × ${it.target} ${unit(e)}`) : a.mode === 'emom' || a.mode === 'amrap' ? `${it.n} ${unit(e)}` : ''; };
 const about = a => ({ circuit: () => `${plural(a.spec.rounds, 'round')}: ${a.spec.work} seconds on, ${a.spec.rest} off`, tabata: () => `${plural(a.spec.rounds, 'round')}: 20 seconds on, 10 off`, emom: () => `A new set every minute for ${a.spec.minutes} minutes`, amrap: () => `As many rounds as you can in ${a.spec.minutes} minutes`, sets: () => plural(steps(a).length, 'set') })[a.mode]();
@@ -72,12 +73,12 @@ function enter(a, stage) {
   if (isTimed(a)) T.startClock(a, T.timeline(a, cfg()), Date.now());
   save(); player();
 }
-function mainDone(a) { if (useGuide(a) && T.results(a, cfg()).length) { a.stage = 'ask'; a.clock = null; save(); beep(1180, .5); say('Workout done. Well done.'); return player(); } finish(); }
-const stageDone = a => (a.stage === 'warm' ? enter(a, 'main') : a.stage === 'main' ? mainDone(a) : finish());
+function mainDone(a) { if (a.stage === 'main' && a.cardio && a.log.length) { beep(1180, .5); say('Sets done. Cardio to finish.'); return enter(a, 'cardio'); } if (useGuide(a) && T.results(a, cfg()).length) { a.stage = 'ask'; a.clock = null; save(); beep(1180, .5); say('Workout done. Well done.'); return player(); } finish(); }
+const stageDone = a => (a.stage === 'warm' ? enter(a, 'main') : a.stage === 'main' || a.stage === 'cardio' ? mainDone(a) : finish());
 
 function pausedView(a) {
   const segs = isTimed(a) && T.timeline(a, cfg()), g = segs && segs[Math.min(a.clock.i, segs.length - 1)], k = !segs && curStep(a);
-  const id = segs ? (a.stage === 'main' ? a.items : T.guide(a.stage, cfg()))[g.i].id : a.items[(k || { i: a.items.length - 1 }).i].id;
+  const id = segs ? T.roster(a, cfg())[g.i].id : a.items[(k || { i: a.items.length - 1 }).i].id;
   const leftMs = segs ? T.left(a, 0) : a.phase === 'rest' ? Math.max(0, a.until - a.pausedAt) : null;
   page('<strong>Paused</strong>', `<h1>${BY_ID[id].name}</h1>${figure(id)}
     <p>${leftMs !== null ? `${leftMs < 6e4 ? plural(Math.ceil(leftMs / 1000), 'second') : clockText(Math.ceil(leftMs / 1000))} left${a.phase === 'rest' && !segs ? ' of your rest' : ''}. ` : ''}${segs ? `Part ${a.clock.i + 1} of ${segs.length}` : `${a.log.length} of ${plural(steps(a).length, 'set')} logged`}.</p>
@@ -88,15 +89,15 @@ function pausedView(a) {
 function timed(a) {
   const segs = T.timeline(a, cfg());
   if (T.sync(a, segs, Date.now())) return stageDone(a);
-  const items = a.stage === 'main' ? a.items : T.guide(a.stage, cfg()), i = a.clock.i, g = segs[i], it = items[g.i], e = BY_ID[it.id], work = g.k === 'work', nxt = segs.slice(i + 1).find(x => x.k === 'work');
-  const label = { ready: a.stage === 'main' ? 'Get ready' : 'Next stretch', work: a.stage === 'warm' ? 'Warm-up' : a.stage === 'cool' ? 'Cool-down' : a.mode === 'emom' ? `Minute ${g.r + 1} of ${a.spec.minutes}` : `Round ${g.r + 1} of ${a.spec.rounds}`, rest: 'Rest', round: 'Rest between rounds', amrap: 'As many rounds as you can' }[g.k];
+  const items = T.roster(a, cfg()), live = a.stage === 'main' || a.stage === 'cardio', spec = a.stage === 'cardio' ? a.cardio.spec : a.spec, i = a.clock.i, g = segs[i], it = items[g.i], e = BY_ID[it.id], work = g.k === 'work', nxt = segs.slice(i + 1).find(x => x.k === 'work');
+  const label = { ready: a.stage === 'cardio' ? 'Cardio' : live ? 'Get ready' : 'Next stretch', work: a.stage === 'warm' ? 'Warm-up' : a.stage === 'cool' ? 'Cool-down' : a.mode === 'emom' ? `Minute ${g.r + 1} of ${a.spec.minutes}` : `Round ${g.r + 1} of ${spec.rounds}`, rest: 'Rest', round: 'Rest between rounds', amrap: 'As many rounds as you can' }[g.k];
   const nl = nxt ? BY_ID[items[nxt.i].id] : null;
   page(bar(i, segs.length, `Part ${i + 1} of ${segs.length}`), `<p class="tag ${work || g.k === 'amrap' ? 'on' : ''}">${label}</p>
     ${g.k === 'amrap' ? `<div class="big clock" id="clock" role="timer"></div><ul class="rounds">${items.map(x => `<li>${figure(x.id, { move: true, plain: true })}<b>${x.n}${BY_ID[x.id].hold ? ' s' : ''}</b> ${BY_ID[x.id].name}</li>`).join('')}</ul><button class="btn go tap" data-do="round">Round done<span id="rc">${a.rounds || 0}</span></button>${a.rounds ? '<button class="link" data-do="unround">Undo round</button>' : ''}`
-    : `${figure(e.id, { move: true, label: e.name })}<div><h1>${work ? '' : '<span class="small" style="display:block;font-weight:600">Next</span>'}${e.name}</h1><p>${a.mode === 'emom' && a.stage === 'main' ? `${it.n} ${unit(e)}, then rest` : e.side && work ? 'Swap sides at halfway' : ''}</p></div><div class="big clock" id="clock" role="timer"></div>${work && nl ? `<p>Next: ${nl.name}</p>` : work && a.stage === 'main' ? '<p>Last one</p>' : ''}`}
+    : `${figure(e.id, { move: true, label: e.name })}<div><h1>${work ? '' : '<span class="small" style="display:block;font-weight:600">Next</span>'}${e.name}</h1><p>${a.mode === 'emom' && a.stage === 'main' ? `${it.n} ${unit(e)}, then rest` : e.side && work ? 'Swap sides at halfway' : live && e.id === 'skipping' && !cfg().kit.includes('rope') ? 'No rope? Make the same small jumps.' : ''}</p></div><div class="big clock" id="clock" role="timer"></div>${work && nl ? `<p>Next: ${nl.name}</p>` : work && live ? '<p>Last one</p>' : ''}`}
     <div class="drain"><i id="drain"></i></div>
     <div class="ctl"><button class="icon" data-do="back" aria-label="Back">${icon('left')}</button><button class="icon main" data-do="pause" aria-label="Pause">${icon('pause')}</button><button class="icon" data-do="next" aria-label="Skip">${icon('right')}</button></div>
-    ${a.stage === 'main' ? '' : `<button class="link" data-do="skipstage">Skip the ${a.stage === 'warm' ? 'warm-up' : 'cool-down'}</button>`}`);
+    ${a.stage === 'main' ? '' : `<button class="link" data-do="skipstage">Skip the ${a.stage === 'warm' ? 'warm-up' : a.stage === 'cardio' ? 'cardio' : 'cool-down'}</button>`}`);
   // Cues belong to the moment a part starts, so stay quiet if the phone woke up halfway through it.
   const fresh = g.dur - T.left(a, Date.now()) / 1000 < 1.5, key = `${a.start}${a.stage}${i}`;
   if (fresh && spoke !== key) {
@@ -132,7 +133,7 @@ function setsView(a) {
     <div class="count"><button data-do="less" aria-label="One less">−</button><output class="big" id="val" aria-live="polite">${a.value}</output><button data-do="plus" aria-label="One more">+</button></div>
     ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">Start timer</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}
     ${k.s ? '' : `<p class="small soft">${e.how}</p>`}
-    <div class="alts">${(ours(a.src) ? [-1] : [-1, 1]).map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
+    <div class="alts">${(ours(a.src) ? [-1] : [-1, 1]).map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}${ours(a.src) && !it.per && !a.log.some(l => l.i === k.i) ? '<button class="btn step" data-do="swapset"><span>Swap</span>Other exercises</button>' : ''}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
   }
   page(bar(n, all.length, `${n} of ${all.length} sets done`), b);
   offerAlerts();
@@ -213,5 +214,10 @@ Object.assign(act, {
   more: () => { const a = A(); a.until += 15000; a.dur += 15; save(); arm(a); tickRest(a); }, skip: () => { unlock(); A().phase = 'set'; save(); player(); },
   undo: () => { const a = A(), l = a.log.pop(); a.phase = 'set'; a.value = l?.n; save(); player(); },
   tune: b => { const a = A(), it = a.items[curStep(a).i]; it.id = b.dataset.id; delete it.per; it.target = L.target(it.id, st().sessions); delete a.value; spoke = null; save(); player(); },
+  swapset: () => { const a = A(), it = a.items[curStep(a).i]; swapSheet(it, { avoid: a.items.map(x => x.id), done: to => {
+    const i = a.items.indexOf(it);
+    if (to) { if (to === it.was) delete it.was; else it.was ||= it.id; it.id = to; it.target = L.target(to, st().sessions); }
+    else if (a.items.length > 1) { a.items.splice(i, 1); for (const l of a.log) if (l.i > i) l.i--; }
+    delete a.value; spoke = null; save(); player(); } }); },
   end: () => confirmBox('Finish here?', 'Your sets so far will be saved.', 'Finish', finish),
 });

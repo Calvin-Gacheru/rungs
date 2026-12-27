@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../js/coach.js';
 import { BY_ID } from '../js/exercises.js';
-import { usable, order } from '../js/logic.js';
+import * as T from '../js/timers.js';
+import { usable, order, totals } from '../js/logic.js';
 
 const D = 864e5, mon = new Date(2026, 11, 28).getTime(), kit = ['chair', 'table', 'wall', 'door', 'towel', 'blocks'];
 const me = (x = {}) => ({ sessions: [], settings: { bar: true, kit, rest: 45 }, coach: null, ...x });
@@ -57,6 +58,31 @@ test('two evenings open with hard, low-rep sets and long rests, kept apart from 
 test('no evening piles up pushing, and pulling is close behind over the week', () => {
   const n = (d, g) => C.main(me(), mon + d * D).items.filter(i => g.includes(BY_ID[i.id].group)).reduce((a, i) => a + i.sets, 0), all = g => [0, 1, 2, 3, 4, 5].map(d => n(d, g));
   const push = all(['push', 'dips']), pull = all(['pull', 'row']); assert.ok(Math.max(...push) <= 11, push); assert.ok(pull.reduce((a, b) => a + b) >= push.reduce((a, b) => a + b) * .75, `${push} ${pull}`);
+});
+test('three evenings end with cardio, saved by the clock, that eases in and never counts as reps', () => {
+  const w = [0, 1, 2, 3, 4, 5].map(d => C.main(me(), mon + d * D)); assert.deepEqual(w.map(x => !!x.cardio), [false, true, false, true, true, false]);
+  for (const id of ['shadow-boxing', 'burpee', 'jump-squat', 'skipping']) assert.ok(w.filter(x => x.cardio?.items.some(i => i.id === id)).length >= 2, id);
+  const a = { ...w[1], stage: 'cardio', start: 1, log: [{ i: 0, n: 3 }], idle: 0 }, segs = T.timeline(a, me().settings); T.startClock(a, segs, 1); T.sync(a, segs, 1e9); const ex = T.results(a, me().settings);
+  assert.deepEqual(ex[0], { id: 'l-pullup', sets: [3] }); assert.deepEqual(ex.slice(1).map(e => [e.by, ...e.sets]), Array(4).fill(['sec', 30, 30]));
+  const done = n => me({ sessions: Array.from({ length: n }, (_, i) => ({ id: i, start: mon - (i + 1) * D, end: mon, focus: 'full', src: 'day:1', feel: 'right', ex: ex.slice(1) })) });
+  assert.equal(C.main(done(4), mon + D).cardio.spec.work, 35); assert.equal(C.main(done(90), mon + D).cardio.spec.work, 50);
+  const t = totals([{ start: mon, end: mon, src: 'day:1', ex }], mon, mon + D); assert.equal(t.cardio.mins, 4); assert.equal(t.legs.timed, 0);
+});
+test('a swap holds in every workout, never doubles an exercise, and can be put back', () => {
+  let s = C.setSwap(null, 'l-pullup', 'wide-pullup'); const tue = mon + D, first = (x, t = tue) => C.main(me(x), t).items[0];
+  assert.equal(first({ swaps: s }).id, 'wide-pullup'); assert.equal(first({ swaps: s }).was, 'l-pullup'); assert.ok(first({ swaps: s }).hard);
+  const w = C.main(me({ swaps: s }), tue), up = first({ swaps: s, sessions: [save(w, tue)] }, tue + 7 * D); assert.equal(up.id, 'wide-pullup'); assert.ok(up.target > w.items[0].target);
+  s = C.setSwap(s, 'l-pullup', 'l-pullup'); assert.deepEqual(s, {}); assert.equal(first({ swaps: s }).id, 'l-pullup');
+  const gone = C.main(me({ swaps: { 'l-pullup': '', burpee: '' } }), tue); assert.deepEqual(gone.out, ['l-pullup', 'burpee']); assert.equal(gone.cardio.items.length, 3);
+  const both = C.main(me({ swaps: { 'l-pullup': 'close-chinup' } }), tue).items.map(i => i.id); assert.equal(new Set(both).size, both.length);
+  assert.equal(C.morning(me({ swaps: { pullup: 'chinup' } }), mon).items[2].id, 'chinup'); assert.equal(C.main(me({ swaps: { pullup: 'chinup' } }), mon + 4 * D).items[0].id, 'chinup');
+  assert.equal(C.swapped('a', { a: 'b', b: 'a' }), 'a'); assert.equal(C.cleanSwaps([]), null); assert.deepEqual(C.cleanSwaps({ pullup: 'nope', burpee: '', pushup: 'pushup' }), { burpee: '' });
+});
+test('every exercise in the plan has something to swap to', () => {
+  for (const [who, c] of Object.entries(people)) for (let d = 0; d < 7; d++) for (const w of [C.main(c, mon + d * D), C.morning(c, mon + d * D)]) if (w) for (const [l, cardio] of [[w.items], [w.cardio?.items || [], true]]) for (const i of l) {
+    const o = C.options(i.id, c, { avoid: l.map(x => x.id), main: i.main, cardio }); assert.ok(o.length || i.main, `${who} ${i.id}`); assert.ok(o.every(x => usable(BY_ID[x.id], c.settings) || x.id === 'skipping'));
+    for (const x of o) { const y = C.main({ ...c, swaps: { [i.id]: x.id } }, mon + d * D); if (y) { const ids = y.items.map(k => k.id); assert.equal(new Set(ids).size, ids.length); assert.ok(y.items.every(k => k.target > 0)); } }
+  }
 });
 test('numbers are checked before they are trusted', () => {
   assert.deepEqual(C.cleanCoach({ push: 20, pull: 12, squat: 40, x: 1 }), { push: 20, pull: 12, squat: 40 }); for (const x of [null, {}, { push: -1, pull: 1, squat: 1 }, { push: '20', pull: 1, squat: 1 }]) assert.equal(C.cleanCoach(x), null);

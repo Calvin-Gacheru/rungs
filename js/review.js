@@ -2,7 +2,7 @@
 import { AREAS, UNITS, totals, goals, weekStart, shiftWeek, daysIn, dayKey } from './logic.js';
 import { BY_ID } from './exercises.js';
 import { cleanHabits, summary, trainedDays } from './habits.js';
-import { weekPlan, cleanCoach } from './coach.js';
+import { weekPlan, cleanCoach, cleanSwaps } from './coach.js';
 
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const amount = a => [a.reps && plural(a.reps, 'rep'), a.secs && `${a.secs} s held`, a.timed && `${a.timed} s timed`, a.mins && plural(a.mins, 'minute')].filter(Boolean).join(', ');
@@ -15,7 +15,7 @@ export function build(all, levels, now, saved, me) {
   // Skip exercises this copy doesn't know yet, so a newer app can't break an older email function.
   const sessions = all.map(x => ({ ...x, ex: x.ex.filter(e => BY_ID[e.id] && Array.isArray(e.sets) && e.sets.every(Number.isFinite)) })).filter(x => x.ex.length || x.mode === 'walk');
   const start = new Date(now).setHours(0, 0, 0, 0), wk = weekStart(now), end = shiftWeek(wk, 1);
-  const today = totals(sessions, start, now + 1), week = totals(sessions, wk, now + 1), aims = w => (me?.settings ? weekPlan({ sessions, settings: me.settings, coach: cleanCoach(me.coach) }, w) : goals(sessions, w, levels)), goal = aims(wk);
+  const today = totals(sessions, start, now + 1), week = totals(sessions, wk, now + 1), aims = w => (me?.settings ? weekPlan({ sessions, settings: me.settings, coach: cleanCoach(me.coach), swaps: cleanSwaps(me.swaps) }, w) : goals(sessions, w, levels)), goal = aims(wk);
   const tr = trainedDays(all), hs = summary(cleanHabits({ habits: saved }).habits, dayKey(now), tr);
   const trained = Object.values(week).some(a => a.sets);
   return {
