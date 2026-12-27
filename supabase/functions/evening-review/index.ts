@@ -16,7 +16,7 @@ async function send(userId: string, email: string, tz: string, key: string) {
   if (w.error || p.error) throw w.error ?? p.error;
   const local = (t: number) => wallTime(t, tz);
   const sessions = w.data.filter(r => r.data?.start && Array.isArray(r.data.ex)).map(r => ({ ...r.data, id: r.id, start: local(r.data.start), end: local(r.data.end ?? r.data.start) })).sort((a, b) => a.start - b.start);
-  const review = build(sessions, p.data.data?.levels, local(Date.now()), p.data.data?.habits);
+  const review = build(sessions, p.data.data?.levels, local(Date.now()), p.data.data?.habits, p.data.data);
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
     body: JSON.stringify({ from: 'Rungs <onboarding@resend.dev>', to: [email], subject: subject(review), html: html(review, SITE), text: text(review) }),

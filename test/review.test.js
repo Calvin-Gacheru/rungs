@@ -31,6 +31,7 @@ test('the email function’s bundled copy matches the app', async () => {
   const B = await import('../supabase/functions/evening-review/lib.js');
   const ss = [at(16, 9, [{ id: 'pushup', sets: [10, 10] }, { id: 'split-squat', sets: [8] }]), at(27, 9, [{ id: 'plank', sets: [40] }])], now = new Date(2026, 11, 27, 20).getTime();
   assert.equal(B.html(B.build(ss, levels, now), 'x'), R.html(R.build(ss, levels, now), 'x'));
+  const me = { settings: { bar: true, kit: ['chair', 'table', 'wall'], rest: 45 }, coach: { push: 20, pull: 12, squat: 40 } }, a = R.build(ss, levels, now, [], me); assert.equal(B.html(B.build(ss, levels, now, [], me), 'x'), R.html(a, 'x')); assert.ok(a.areas.every((x, i) => i > 3 || x.goal) && a.next.length === 4);
 });
 
 const day = (d, ex, o = {}) => { const start = new Date(2026, 11, d, 9).getTime(); return { id: d, start, end: start + (o.mins || 0) * 6e4, ex, ...o }; };

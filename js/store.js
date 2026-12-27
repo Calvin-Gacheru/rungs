@@ -3,9 +3,9 @@ import { GOALS } from './stats.js';
 const KEY = 'rungs.v1';
 export const DEFAULTS = {
   v: 1, setup: false, noted: false,
-  settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 90, goal: 3, minutes: 30, level: 1, body: false, days: null },
+  settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 60, goal: 7, minutes: 30, level: 1, body: false, days: null },
   levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank', dips: 'bent-dip', back: 'superman-hold' },
-  sessions: [], active: null, favs: [], routines: [], program: null, goals: GOALS, body: [], habits: [], habitsGone: [], breaks: [], breaksGone: [], backupAt: 0,
+  sessions: [], active: null, favs: [], routines: [], program: null, coach: null, goals: GOALS, body: [], habits: [], habitsGone: [], breaks: [], breaksGone: [], backupAt: 0,
 };
 const fresh = () => structuredClone(DEFAULTS);
 export let saveFailed = false, damaged = false;

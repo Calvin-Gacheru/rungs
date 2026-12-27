@@ -1,33 +1,24 @@
-// First-run questions, ending with a recommended program.
+// First-run questions: what someone has, and what they can do now. The coach takes it from there.
 import { KIT } from './exercises.js';
-import * as L from './logic.js';
-import * as P from './plan.js';
-import { P_BY_ID } from './programs.js';
-import { AIMS, EXPERIENCE, place, recommend } from './start.js';
-import { figure, animate } from './figure.js';
-import { $, main, st, cfg, chips, plural, toast, save, app } from './ui.js';
+import { figure } from './figure.js';
+import { START } from './coach.js';
+import { $, main, st, cfg, chips, toast, save, app } from './ui.js';
 
 export const SAFETY = 'Stop any exercise that causes sharp pain. If you have an injury or a heart condition, check with a doctor before you start.';
-const ask = (k, t, u) => `<label class="f">${t}<input type="number" inputmode="numeric" min="0" max="${u === 'seconds' ? 3600 : 500}" name="${k}" placeholder="${u}"></label>`;
+const ask = (k, t, v) => `<label class="f">${t}<input type="number" inputmode="numeric" min="0" max="500" name="${k}" value="${v ?? ''}" placeholder="0"></label>`;
 export function setup() {
-  const s = cfg(), first = !st().sessions.length;
-  main.innerHTML = `<section class="court"><div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">A few questions, then your program.</p></div>${figure('pushup', { move: true })}</div></section>
+  const s = cfg(), old = st().coach || (st().sessions.length ? START : {}), again = st().sessions.length || st().coach;
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><h1>${again ? 'Your numbers' : 'Find your starting rung'}</h1><p style="margin-top:10px">Every workout is built from these.</p></div>${figure('pushup', { move: true })}</div></section>
   <form class="wrap" id="place" novalidate><section class="sec" style="display:grid;gap:26px">
-    <fieldset><legend>Goal</legend><div class="chips">${chips('aim', Object.entries(AIMS), 'lean')}</div></fieldset>
-    <fieldset><legend>Recent training</legend><div class="chips">${chips('exp', Object.entries(EXPERIENCE), first ? 'some' : 'regular')}</div></fieldset>
+    <fieldset><legend>Most you can do in one go</legend><div class="asks" style="margin-top:10px">${ask('push', 'Push-ups', old.push)}${ask('pull', 'Pull-ups', old.pull)}${ask('squat', 'Squats', old.squat)}</div></fieldset>
     <fieldset><legend>Equipment</legend><div class="chips">${chips('kit', Object.entries(KIT), [...s.kit, ...(s.bar ? ['bar'] : [])], 'checkbox')}</div></fieldset>
-    <fieldset><legend>Training days</legend><div class="chips">${chips('d', P.DAYS.map((d, i) => [i, d.slice(0, 3)]), s.days || L.spread(s.goal), 'checkbox')}</div></fieldset>
-    <fieldset><legend>Session length</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), s.minutes)}</div></fieldset>
-    <fieldset><legend>Current best</legend><p class="soft small" style="margin-bottom:10px">Leave blank ${first ? 'if you’re not sure' : 'to keep your rung'}</p><div class="asks">${ask('push', 'Push-ups in a row', 'reps')}${ask('pull', 'Pull-ups in a row', 'reps')}${ask('squat', 'Squats in a row', 'reps')}${ask('plank', 'Longest plank', 'seconds')}</div></fieldset>
     <p class="note">${SAFETY}</p>
-    <div class="finish"><p class="err" role="alert" style="color:var(--bad);margin-bottom:10px" hidden>Pick at least one training day.</p><div class="row"><button class="btn solid">See my program</button><button type="button" class="btn" data-do="nosetup">${first ? 'Skip' : 'Cancel'}</button></div></div>
+    <div class="finish"><div class="row"><button class="btn solid">Save</button><button type="button" class="btn" data-do="nosetup">${again ? 'Cancel' : 'Skip'}</button></div></div>
   </section></form>`;
   // Data arriving from the account replaces these questions, unless someone has started answering them.
   $('#place').oninput = e => { e.currentTarget.dataset.touched = ''; keep(e.currentTarget); };
   $('#place').onsubmit = e => {
-    e.preventDefault(); const a = apply(e.target);
-    if (!a) { $('#place .err').hidden = false; $('#place input[name=d]').focus(); return; }
-    result(a);
+    e.preventDefault(); apply(e.target); app.render();
   };
   restore($('#place'));
 }
@@ -40,24 +31,15 @@ function restore(f) {
   const d = draft(); if (!d || typeof d !== 'object') return;
   for (const x of f.elements) if (x.name) { const v = [].concat(d[x.name] ?? []); if (/radio|checkbox/.test(x.type)) x.checked = v.includes(x.value); else x.value = v[0] ?? ''; }
 }
+const BLANK = { push: 8, pull: 0, squat: 20 }; // a careful guess
+export const guess = () => { if (!st().coach && !st().sessions.length) { st().coach = { ...BLANK }; cfg().goal = 7; } };
 function apply(form) {
-  const s = cfg(), first = !st().sessions.length, f = new FormData(form), days = f.getAll('d').map(Number), kit = f.getAll('kit'); if (!days.length) return null;
-  const n = k => (f.get(k) === '' ? undefined : Math.min(k === 'plank' ? 3600 : 500, Math.max(0, Math.round(+f.get(k)))));
-  const a = { aim: f.get('aim'), exp: f.get('exp'), bar: kit.includes('bar'), push: n('push'), pull: n('pull'), squat: n('squat'), plank: n('plank') };
-  Object.assign(s, { bar: a.bar, kit: kit.filter(k => k !== 'bar'), days, goal: days.length, minutes: +f.get('minutes'), level: { new: 0, some: 1, regular: 2 }[a.exp] });
-  st().levels = place(a, st().levels, first); st().setup = true; st().noted = true; dropDraft(); app.changed(); save(); return a;
+  const s = cfg(), f = new FormData(form), kit = f.getAll('kit'), had = st().coach || (st().sessions.length ? START : BLANK), n = k => (f.get(k) === '' ? had[k] : Math.min(500, Math.max(0, Math.round(+f.get(k)) || 0)));
+  Object.assign(s, { bar: kit.includes('bar'), kit: kit.filter(k => k !== 'bar'), goal: 7 });
+  st().coach = { push: n('push'), pull: n('pull'), squat: n('squat') }; st().setup = true; st().noted = true; dropDraft(); app.changed(); save(); return true;
 }
 // Going to another page with questions answered counts as finishing them, so they never have to be filled in twice.
 export function settle() {
   const f = $('#place'); if (!f || !draft() || /^#?(today|main)?$/.test(location.hash)) return;
   if (apply(f)) toast('Answers saved');
-}
-function result(a) {
-  const r = recommend(a), p = P_BY_ID[r.id], g = L.activeGroups(cfg()), s = cfg();
-  const w = P.session(P.begin(p.id, P.monday(L.dayKey(Date.now())), { base: a.push || 10 }), { w: 1, i: 0 }, { levels: st().levels, settings: s, sessions: st().sessions, best: a.push || 0 }), mins = w.items && w.mode !== 'circuit' ? L.estimate({ items: w.items, rest: w.rest || s.rest }) : 0;
-  main.innerHTML = `<section class="court"><div class="wrap hero"><div><p class="meta">Recommended</p><h1>${p.name}</h1><p style="margin-top:10px">${r.why}</p><div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="pbegin" data-id="${p.id}" data-best="${a.push || ''}">Start program</button><a class="btn" href="#program-${p.id}">Details</a></div></div>${figure(L.current(g[0], st().levels, s).id, { move: true })}</div></section>
-  <div class="wrap"><section class="sec"><p>${p.weeks} weeks, ${p.days.length} days a week. ${s.days.length < p.days.length ? `With ${s.days.length}, the least important sessions are left out.` : ''}${mins > s.minutes + 5 ? ` Full sessions take about ${mins} minutes.` : ''}</p>
-    <h2 style="margin:26px 0 12px">Starting rungs</h2><ol class="plan">${g.map(k => { const e = L.current(k, st().levels, s); return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a><div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="soft small">${e.lo} to ${e.hi} ${e.hold ? 'seconds' : 'reps'}</p></div></li>`; }).join('')}</ol>
-    <div class="row" style="margin-top:20px"><a class="btn" href="#programs">All programs</a><button class="btn" data-do="nosetup">Skip for now</button></div></section></div>`;
-  scrollTo(0, 0); animate(); main.focus({ preventScroll: true });
 }

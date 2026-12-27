@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import { EXERCISES } from '../js/exercises.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'rungs-'));
-for (const f of ['review.js', 'logic.js', 'habits.js', 'breaks.js']) copyFileSync(new URL(`../js/${f}`, import.meta.url), join(dir, f));
+for (const f of ['review.js', 'logic.js', 'habits.js', 'breaks.js', 'coach.js']) copyFileSync(new URL(`../js/${f}`, import.meta.url), join(dir, f));
 // The email needs only what decides how sets are counted, not the instructions.
-const slim = EXERCISES.map(({ id, group, hold, side, from }) => ({ id, group, hold, side, from }));
+const slim = EXERCISES.map(({ id, group, hold, side, from, kit, lo, hi, level }) => ({ id, group, hold, side, from, kit, lo, hi, level }));
 writeFileSync(join(dir, 'exercises.js'), `export const EXERCISES = ${JSON.stringify(slim)};\nexport const BY_ID = Object.fromEntries(EXERCISES.map(e => [e.id, e]));\nexport const isVariant = e => e.from !== undefined;\nexport const GROUPS = {}, KIT = {}, MUSCLES = {};\n`);
 // logic.js also checks saved routines, programs and goals. The email never does, so those files are left out.
 writeFileSync(join(dir, 'workouts.js'), 'export const cleanRoutine = null, W_BY_ID = {};\n');

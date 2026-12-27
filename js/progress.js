@@ -13,7 +13,7 @@ import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options
 const TABS = [['', 'Overview'], ['strength', 'Strength'], ['goals', 'Goals'], ['history', 'History'], ['photos', 'Photos']];
 // Each page shows one part at a time, so it fits a phone screen.
 const more = { goals: false, badges: false }; act.showmore = b => { more[b.dataset.k] = true; app.render(false); };
-const at = { week: 'goals', strength: 'sets', goals: 'goals' };
+const at = { week: 'goals', goals: 'goals' };
 const parts = (k, l) => `<div class="switch" style="--n:${l.length}" role="group" aria-label="Show">${l.map(([v, t]) => `<button data-do="part" data-k="${k}" data-v="${v}" aria-pressed="${at[k] === v}">${t}</button>`).join('')}</div>`;
 act.part = b => { const { k, v } = b.dataset; at[k] = v; app.render(false); $(`[data-do=part][data-v="${v}"]`)?.focus({ preventScroll: true }); };
 let kind = 'week', back = 0, month = 0, chartId = null, shown = 10, allBests = false;
@@ -48,13 +48,11 @@ function strength(ss, now, s) {
   const used = EXERCISES.filter(e => ss.some(x => x.ex.some(y => y.id === e.id && !y.by))), count = id => ss.filter(x => x.ex.some(y => y.id === id && !y.by)).length;
   if (!used.some(e => e.id === chartId)) chartId = [...used].sort((a, b) => count(b.id) - count(a.id))[0]?.id;
   const best = N.bests(ss), due = N.testIn(ss, now), tests = N.TESTS.map(t => [...t, N.testHistory(t[0], ss)]).filter(t => t[3].length), e = BY_ID[chartId];
-  const tabs2 = `<section class="sec" style="padding-bottom:0">${parts('strength', [['sets', 'Best sets'], ['ladders', 'Ladders']])}</section>`;
-  if (at.strength === 'ladders') { $('#page').innerHTML = `${tabs2}<section class="sec" style="padding-top:0"><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></section>`; return; }
-  $('#page').innerHTML = `${tabs2}${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set</h2><select id="which" aria-label="Exercise">${options([...used].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]), chartId)}</select></div>${chart('c-best', N.history(chartId, ss), { name: e.name, unit: unit(e) })}</section>` : `<section class="sec">${blank('No sets yet')}</section>`}
+  $('#page').innerHTML = `${used.length ? `<section class="sec"><div class="head"><h2>Best set</h2><select id="which" aria-label="Exercise">${options([...used].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]), chartId)}</select></div>${chart('c-best', N.history(chartId, ss), { name: e.name, unit: unit(e) })}</section>` : `<section class="sec">${blank('No sets yet')}</section>`}
   <section class="sec" style="padding-top:0"><div class="head"><h2>Fitness test</h2><a class="btn ${due === null || due <= 0 ? 'solid' : ''}" href="#test">Start test</a></div><p class="soft">${due === null ? 'Push-ups, pull-ups, squats and a plank, every four weeks.' : due <= 0 ? 'Due now' : `Next in ${plural(due, 'day')}`}</p>
     ${tests.length ? `<div class="multi">${tests.map(([id, t, u, p]) => `<div><h3>${t}</h3>${chart(`t-${id}`, p, { name: t, unit: u, h: 150 })}</div>`).join('')}</div>` : ''}</section>
   ${best.length ? `<section class="sec" style="padding-top:0"><h2 style="margin-bottom:12px">Personal bests</h2><ul class="log pb">${best.slice(0, allBests ? 200 : 3).map(b => `<li><a href="#move-${b.id}">${BY_ID[b.id].name}</a><span class="soft small">${niceDay(b.t)}</span><strong>${b.n} ${unit(BY_ID[b.id])}</strong></li>`).join('')}</ul>${best.length > 3 && !allBests ? `<button class="btn" data-do="allbests">Show all ${best.length}</button>` : ''}</section>` : ''}`;
-  if (e) mount('c-best', N.history(chartId, ss), { unit: unit(e), goal: e.hi, goalName: 'Top of range' }); for (const [id, , u, p] of tests) mount(`t-${id}`, p, { unit: u });
+  if (e) mount('c-best', N.history(chartId, ss), { unit: unit(e) }); for (const [id, , u, p] of tests) mount(`t-${id}`, p, { unit: u });
   const w = $('#which'); if (w) w.onchange = () => { chartId = w.value; app.render(false); $('#which').focus(); };
 }
 /* ---------- goals and achievements ---------- */
@@ -95,7 +93,7 @@ export function announce(ses) {
   return `${c ? `<section class="sec" style="padding-bottom:0"><p class="soft">About ${c} calories</p></section>` : ''}${l.length ? `<section class="sec" style="padding-bottom:0"><h2>Earned today</h2><ul class="badges" style="margin-top:12px">${l.map(([a, b]) => `<li class="on"><i>${icon('check')}</i><div><h3>${a}</h3><p class="small soft">${b}</p></div></li>`).join('')}</ul></section>` : ''}`;
 }
 /* ---------- one saved workout, and its editor ---------- */
-export const entry = x => `<li><div class="head"><h3>${niceDay(x.start)}, ${L.KINDS[x.focus].toLowerCase()}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `felt ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(', ')}</p>` : ''}${exList(x)}${x.mode === 'walk' ? `<p class="small">${plural(N.minutes(x), 'minute')}</p>` : ''}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}${x.ex.length ? `<button class="link small" data-do="keep" data-id="${x.id}" aria-label="Save the workout from ${niceDay(x.start)} as a routine">Save as routine</button>` : ''}</li>`;
+export const entry = x => `<li><div class="head"><h3>${niceDay(x.start)}, ${L.KINDS[x.focus].toLowerCase()}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `felt ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(', ')}</p>` : ''}${exList(x)}${x.mode === 'walk' ? `<p class="small">${plural(N.minutes(x), 'minute')}</p>` : ''}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`;
 function editor(id) {
   const old = st().sessions.find(x => x.id === id);
   let rows = old ? structuredClone(old.ex) : [{ id: L.current('push', st().levels, cfg()).id, sets: [] }];
