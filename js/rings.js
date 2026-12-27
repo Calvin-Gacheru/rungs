@@ -1,6 +1,7 @@
 // Habits: a ring for each habit. Tap the ring to tick it, tap its name for the calendar and to change it.
 import * as H from './habits.js';
 import { dayKey } from './logic.js';
+import { allClosed } from './party.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, chips, options, sheet, toast, save, act, app } from './ui.js';
 
 const ART = {
@@ -21,9 +22,12 @@ function words(h, k, tr) {
   if (h.per < 7) { const w = H.inWeek(h, k, tr); return w < h.per || !s.streak ? `${w} of ${h.per} this week` : `${plural(s.streak, 'week')} in a row`; }
   return s.streak ? `${plural(s.streak, 'day')} in a row` : 'Start today';
 }
+const short = (h, k, tr) => { const s = H.stats(h, k, tr); return words(h, k, tr).includes(' of ') && !H.isDone(h, k, tr) && (h.goal > 1 || h.per < 7) ? words(h, k, tr).replace(' this week', '') : s.streak ? plural(s.streak, s.unit) : 'Not yet'; };
+const ringBtn = h => `<button class="ring" data-do="htick" data-id="${h.id}"><svg viewBox="0 0 124 124" aria-hidden="true"><circle class="track" cx="62" cy="62" r="${R}"/><circle class="fill" cx="62" cy="62" r="${R}" transform="rotate(-90 62 62)"/></svg>${art(h.icon)}</button>`;
 // Rings are updated in place, so they can fill smoothly.
 function dress(li, h, k, tr) {
-  const n = H.count(h, k, tr), full = n >= h.goal, b = $('.ring', li), text = words(h, k, tr);
+  const small = li.closest('.mini');
+  const n = H.count(h, k, tr), full = n >= h.goal, b = $('.ring', li), text = small ? short(h, k, tr) : words(h, k, tr);
   li.classList.toggle('full', full); $('.fill', li).style.strokeDasharray = `${C * Math.min(1, n / h.goal)} ${C}`; $('.fill', li).style.opacity = n ? 1 : 0;
   $('.how', li).textContent = text;
   b.setAttribute('aria-label', `${h.name}: ${full ? 'done today' : h.goal > 1 ? `${n} of ${h.goal} today` : 'not done today'}`); b.setAttribute('aria-pressed', full);
@@ -36,11 +40,10 @@ export function habits() {
   const l = st().habits; shownDay = now();
   if (!l.length) return first();
   main.innerHTML = `<section class="court rings"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hadd" aria-label="Add a habit">${icon('plus')}</button></div>
-    <ul>${l.map(h => `<li data-id="${h.id}"><button class="ring" data-do="htick" data-id="${h.id}"><svg viewBox="0 0 124 124" aria-hidden="true"><circle class="track" cx="62" cy="62" r="${R}"/><circle class="fill" cx="62" cy="62" r="${R}" transform="rotate(-90 62 62)"/></svg>${art(h.icon)}</button>
+    <ul>${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
       <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
     <p class="tipline">Tap a ring to tick it. Tap a name to see its calendar or change it.</p></div></section>`;
-  const tr = trained(); for (const li of main.querySelectorAll('.rings li')) dress(li, find(li.dataset.id), shownDay, tr);
-  head();
+  dressAll();
 }
 function first() {
   main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:28px"><h1>Habits</h1><p style="margin-top:10px;max-width:46ch">Pick a few to start with. Each gets a ring that fills when you tap it.</p></div></section>
@@ -101,10 +104,18 @@ Object.assign(act, {
     const n = H.count(h, k, tr), full = n >= h.goal, undo = put(h, k, full ? 0 : n + 1);
     if (cfg().vibrate) navigator.vibrate?.(15);
     dress(b.closest('li'), h, k, tr); head();
+    const s = H.summary(st().habits, k, tr);
+    if (!full && s.done.length > 1 && !s.open.length) return setTimeout(() => allClosed(k, niceDay(Date.now()), s.done.map(x => { const q = H.stats(x, k, tr); return [x.name, plural(q.streak || 1, q.unit)]; })), 450);
     if (full && h.goal > 1) toast(`${h.name} cleared for today`, 'Undo', undo);
   },
 });
 // Left open overnight, the rings start the new day empty.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#habits' && shownDay !== now() && !dlg.open) app.render(false); });
-// One line for the Today screen.
-export const line = () => { const l = st().habits; if (!l.length) return ''; const s = H.summary(l, now(), trained()); return !s.of || !s.open.length ? 'Habits: all done today' : `Habits: ${s.done.length} of ${s.of} done today`; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && /^#?(habits|today)?$/.test(location.hash) && shownDay && shownDay !== now() && !dlg.open) app.render(false); });
+// The rings on the Today screen: the same rings, small, in a row that scrolls sideways.
+export function row() {
+  const l = st().habits; shownDay = now();
+  if (!l.length) return `<a class="promo" href="#habits"><strong>Add your habits</strong><span>Water, sleep, protein, or anything you like</span>${icon('right')}</a>`;
+  const open = [...l].sort((a, b) => H.isDone(a, shownDay, trained()) - H.isDone(b, shownDay, trained()));
+  return `<section class="mini"><div class="head"><h2>Habits</h2><a class="link" href="#habits" id="hsum"></a></div><ul class="rings">${open.map(h => `<li data-id="${h.id}">${ringBtn(h)}<span class="name" aria-hidden="true">${esc(h.name)}</span><span class="how"></span></li>`).join('')}</ul></section>`;
+}
+export function dressAll() { const tr = trained(); for (const li of main.querySelectorAll('.rings li')) dress(li, find(li.dataset.id), shownDay, tr); if ($('#hsum')) head(); }

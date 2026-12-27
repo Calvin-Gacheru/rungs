@@ -1,8 +1,8 @@
 // Workouts screen: the library, a page for each workout, and the person's own routines.
 import { BY_ID } from './exercises.js';
-import { WORKOUTS, W_BY_ID, AREA_NAMES, TYPES, LEVELS, build, lengthOf, setsLength, browse, runRoutine, routineFrom, cleanRoutine } from './workouts.js';
+import { WORKOUTS, W_BY_ID, AREA_NAMES, TYPES, LEVELS, build, picks, lengthOf, setsLength, browse, runRoutine, routineFrom, cleanRoutine } from './workouts.js';
 import { MODES } from './timers.js';
-import { kitText } from './library.js';
+import { kitText, SWITCH } from './library.js';
 import { KIT } from './exercises.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
@@ -10,24 +10,32 @@ import { P_BY_ID } from './programs.js';
 import { pick } from './builder.js';
 import { $, main, st, cfg, esc, unit, icon, LINES, options, chips, plural, toast, save, act, app } from './ui.js';
 
+let opened = false;
 const find = { q: '', time: '', area: '', type: '', kit: '', quiet: '', fav: '' };
 const star = x => { const on = st().favs.includes(x.id); return `<button class="icon fav" data-do="fav" data-id="${x.id}" aria-pressed="${on}" aria-label="Favourite: ${x.name}">${icon('star')}</button>`; };
 const mins = r => Math.max(1, Math.round(setsLength(r.items.map(i => ({ ...i, target: i.n })), 60) / 60));
+let shown = 8;
+const tile = (x, note) => `<li><a href="#w-${x.id}">${figure(x.levels[cfg().level][0].id)}<div>${note ? `<p class="why">${note}</p>` : ''}<h3>${x.name}</h3><p class="soft small">${x.min} min · ${TYPES[x.type]}${note ? '' : ` · ${AREA_NAMES[x.area]}`}</p></div></a>${note ? '' : star(x)}</li>`;
 export function workouts() {
-  const rs = st().routines;
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Workouts</h1><a class="promo" href="#programs"><strong>Programs</strong><span>${st().program ? `You’re on ${P_BY_ID[st().program.id].name}` : 'Weeks of training, planned for you'}</span>${icon('right')}</a>
-    <div class="head" style="margin:22px 0 12px"><h2>Your routines</h2><button class="btn" data-do="rnew">New routine</button></div>
-    ${rs.length ? `<ul class="wlist">${rs.map(r => `<li><a href="#routine-${r.id}">${figure(r.items[0]?.id || 'pushup')}<div><h3>${esc(r.name)}</h3><p class="soft small">${plural(r.items.length, 'exercise')}${r.items.length ? `, about ${mins(r)} min` : ''}</p></div></a>${r.items.length ? `<button class="btn" data-do="rstart" data-id="${r.id}" aria-label="Start ${esc(r.name)}">Start</button>` : ''}</li>`).join('')}</ul>` : '<p class="soft" style="max-width:60ch">Build your own from any exercise, or save a past workout from the Progress screen.</p>'}
-    <p style="margin-top:16px"><a href="#timer" class="link" style="display:inline-block">Set up a circuit, Tabata, EMOM or AMRAP</a></p></section>
-    <section class="sec" style="padding-top:0"><h2>Library</h2><form id="wf" class="find wide" role="search"><input type="search" name="q" placeholder="Search ${WORKOUTS.length} workouts" aria-label="Search workouts" value="${esc(find.q)}" autocomplete="off">
-      <select name="time" aria-label="Time">${options([['', 'Any time'], ['10', '10 min or less'], ['20', '11 to 20 min'], ['30', 'Over 20 min']], find.time)}</select><select name="area" aria-label="Area">${options([['', 'Any area'], ...Object.entries(AREA_NAMES)], find.area)}</select>
-      <select name="type" aria-label="Type">${options([['', 'Any type'], ...Object.entries(TYPES)], find.type)}</select><select name="kit" aria-label="Kit">${options([['', 'Any kit'], ['none', 'No kit'], ['mine', 'Kit I have'], ...Object.entries(KIT)], find.kit)}</select></form>
-      <form id="wl" style="margin-top:14px"><fieldset><legend>Difficulty</legend><div class="chips">${chips('level', LEVELS.map((l, i) => [i, l]), cfg().level)}</div></fieldset>
-      <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" name="quiet" ${find.quiet ? 'checked' : ''}>No jumping</label><label class="check"><input type="checkbox" name="fav" ${find.fav ? 'checked' : ''}>Favourites only</label></div></form>
-      <div id="wr" style="margin-top:14px"></div></section></div>`;
-  const paint = () => { const l = browse(find, cfg(), st().favs); $('#wr').innerHTML = `<p class="soft small" role="status" style="margin-bottom:8px">${plural(l.length, 'workout')}</p>${l.length ? `<ul class="wlist">${l.map(x => `<li><a href="#w-${x.id}">${figure(x.levels[cfg().level][0].id)}<div><h3>${x.name}</h3><p class="soft small">${x.min} min · ${TYPES[x.type]} · ${AREA_NAMES[x.area]}<br>${kitText(x.kit)}</p></div></a>${star(x)}</li>`).join('')}</ul>` : `<div class="empty"><h3>${find.fav && !st().favs.length ? 'No favourites yet' : 'Nothing matches'}</h3><p>${find.fav && !st().favs.length ? 'Tap the star next to a workout to keep it here.' : 'Clear a filter to see more.'}</p><button class="btn" data-do="wclear">Clear filters</button></div>`}`; };
-  $('#wf').onsubmit = e => e.preventDefault(); $('#wf').oninput = () => { Object.assign(find, Object.fromEntries(new FormData($('#wf')))); paint(); };
-  $('#wl').onchange = e => { if (e.target.name === 'level') { cfg().level = +e.target.value; save(); } else find[e.target.name] = e.target.checked; paint(); };
+  const rs = st().routines, day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Workouts</h1>${SWITCH('workouts')}
+    <h2>Picked for you</h2><ul class="wlist picks">${picks(cfg(), st().sessions, day).map(p => tile(p.x, p.why)).join('')}</ul>
+    <a class="promo" href="#programs"><strong>Programs</strong><span>${st().program ? `You’re on ${P_BY_ID[st().program.id].name}` : 'Weeks of training, planned for you'}</span>${icon('right')}</a></section>
+    <section class="sec" style="padding-top:0"><h2>All workouts</h2><form id="wf"><div class="bar1"><input type="search" name="q" placeholder="Search ${WORKOUTS.length} workouts" aria-label="Search workouts" value="${esc(find.q)}" autocomplete="off"><button type="button" class="btn" data-do="wfilter" aria-expanded="${opened}" aria-controls="wmore">Filter<span id="wn"></span></button></div>
+      <div id="wmore" ${opened ? '' : 'hidden'}><div class="find wide"><select name="time" aria-label="Time">${options([['', 'Any time'], ['10', '10 min or less'], ['20', '11 to 20 min'], ['30', 'Over 20 min']], find.time)}</select><select name="area" aria-label="Area">${options([['', 'Any area'], ...Object.entries(AREA_NAMES)], find.area)}</select>
+      <select name="type" aria-label="Type">${options([['', 'Any type'], ...Object.entries(TYPES)], find.type)}</select><select name="kit" aria-label="Kit">${options([['', 'Any kit'], ['none', 'No kit'], ['mine', 'Kit I have'], ...Object.entries(KIT)], find.kit)}</select></div>
+      <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" name="quiet" ${find.quiet ? 'checked' : ''}>No jumping</label><label class="check"><input type="checkbox" name="fav" ${find.fav ? 'checked' : ''}>Favourites only</label></div></div></form>
+      <form id="wl" style="margin-top:14px"><fieldset><legend class="sr">Difficulty</legend><div class="chips even">${chips('level', LEVELS.map((l, i) => [i, l]), cfg().level)}</div></fieldset></form>
+      <div id="wr" style="margin-top:14px"></div></section>
+    <section class="sec" style="padding-top:0"><div class="head"><h2>Your own</h2><button class="btn" data-do="rnew">New routine</button></div>
+    ${rs.length ? `<ul class="wlist">${rs.map(r => `<li><a href="#routine-${r.id}">${figure(r.items[0]?.id || 'pushup')}<div><h3>${esc(r.name)}</h3><p class="soft small">${plural(r.items.length, 'exercise')}${r.items.length ? `, about ${mins(r)} min` : ''}</p></div></a>${r.items.length ? `<button class="btn" data-do="rstart" data-id="${r.id}" aria-label="Start ${esc(r.name)}">Start</button>` : ''}</li>`).join('')}</ul>` : '<p class="soft" style="max-width:60ch">Build a routine from any exercise.</p>'}
+    <p style="margin-top:10px"><a href="#timer" class="link" style="display:inline-block">Set up a timer: circuit, Tabata, EMOM or AMRAP</a></p></section></div>`;
+  const paint = () => {
+    const l = browse(find, cfg(), st().favs), on = ['time', 'area', 'type', 'kit', 'quiet', 'fav'].filter(k => find[k]).length; $('#wn').textContent = on ? ` (${on})` : '';
+    $('#wr').innerHTML = `<p class="soft small" role="status" style="margin-bottom:8px">${plural(l.length, 'workout')}</p>${l.length ? `<ul class="wlist">${l.slice(0, shown).map(x => tile(x)).join('')}</ul>${l.length > shown ? '<button class="btn" data-do="wall">Show all</button>' : ''}` : `<div class="empty"><h3>${find.fav && !st().favs.length ? 'No favourites yet' : 'Nothing matches'}</h3><p>${find.fav && !st().favs.length ? 'Tap the star next to a workout to keep it here.' : 'Clear a filter to see more.'}</p><button class="btn" data-do="wclear">Clear filters</button></div>`}`; };
+  act.wall = () => { shown = 99; paint(); };
+  $('#wf').onsubmit = e => e.preventDefault(); $('#wf').oninput = () => { const f = $('#wf').elements; for (const k in find) find[k] = f[k].type === 'checkbox' ? f[k].checked : f[k].value; shown = 8; paint(); };
+  $('#wl').onchange = e => { cfg().level = +e.target.value; save(); app.render(false); $('#wl input:checked').focus(); };
   paint();
 }
 export function workout(id) {
@@ -62,6 +70,7 @@ const tidy = () => { Object.assign(cur, cleanRoutine(cur)); cur.items.forEach((i
 const fresh = r => { r.id = Math.max(Date.now(), ...st().routines.map(x => x.id + 1)); st().routines.push(r); save(); location.hash = `#routine-${r.id}`; };
 Object.assign(act, {
   fav: b => { const id = b.dataset.id, f = st().favs, on = !f.includes(id); on ? f.push(id) : f.splice(f.indexOf(id), 1); save(); b.setAttribute('aria-pressed', on); toast(on ? 'Added to favourites' : 'Removed from favourites'); },
+  wfilter: b => { opened = !opened; $('#wmore').hidden = !opened; b.setAttribute('aria-expanded', opened); },
   wclear: () => { for (const k in find) find[k] = ''; workouts(); },
   wstart: b => start(build(W_BY_ID[b.dataset.id], cfg().level, cfg(), st().sessions)),
   rstart: b => start(runRoutine(getR(b.dataset.id), st().sessions)),

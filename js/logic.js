@@ -90,10 +90,13 @@ export function generate({ focus, minutes, levels, settings: s, sessions, seed =
   const easier = g => main(g) && neighbour(main(g).id, -1, s);
   const mix = (...lists) => { const out = []; for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]); return out; };
   const more = g => [...vars(g), easier(g)].filter(Boolean);
+  // Pulling draws on three ladders: the bar or table, rows when there's something to row on, and floor work for the back.
+  const pulls = [...new Set([main(P), P !== 'row' && main('row'), main('back'), ...mix(more(P), P !== 'row' ? more('row') : [], more('back')),
+    ...EXERCISES.filter(e => AREA[e.group] === 'pull' && usable(e, s) && e.level <= Math.max(2, main(P)?.level || 1))].filter(Boolean))]; // low rungs unlock few variations, so fill up with other pulling of the same difficulty
   const pool = {
     full: [main('push'), main(P), main('legs'), main('abs'), ...mix(more('legs'), more('push'), more('abs'), more(P))],
     push: [main('push'), ...mix(more('push'), [main('abs')], [main('dips')])],
-    pull: [main(P), ...mix(more(P), [main('abs')], vars('abs'))],
+    pull: [...pulls.slice(0, 3), main('abs'), ...pulls.slice(3)],
     legs: [main('legs'), ...mix(more('legs'), [main('abs')])],
     abs: [main('abs'), ...more('abs')],
   }[focus];

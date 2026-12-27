@@ -93,3 +93,10 @@ test('every exercise has a drawing', async () => {
   const { figure } = await import('../js/figure.js');
   for (const e of EXERCISES) assert.doesNotMatch(figure(e.id), /NaN|undefined/, e.id);
 });
+test('a pull workout is mostly pulling, at every level, length and kit', () => {
+  const sets = [{ bar: true }, { bar: false }, { bar: false, kit: [] }], rungs = [{ pull: 'dead-hang', row: 'towel-row', back: 'superman-hold' }, { pull: 'pullup', row: 'table-row', back: 'prone-y' }, { pull: 'archer-pullup', row: 'raised-row', back: 'prone-swimmer' }];
+  for (const s of sets) for (const r of rungs) for (const minutes of [15, 30, 45]) for (let seed = 0; seed < 4; seed++) {
+    const ids = gen({ focus: 'pull', minutes, seed, levels: { ...levels, ...r }, settings: { ...settings, ...s } }).items.map(i => i.id), pull = ids.filter(id => L.AREA[BY_ID[id].group] === 'pull').length;
+    assert.ok(pull / ids.length >= (s.kit && minutes === 45 ? .5 : .6), `${JSON.stringify(s)} ${minutes}: ${ids}`);
+  }
+});

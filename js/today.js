@@ -4,7 +4,7 @@ import * as L from './logic.js';
 import * as P from './plan.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
-import { line } from './rings.js';
+import { row as rings, dressAll } from './rings.js';
 import { closestBest } from './plans.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, LINES, chips, sheet, options, toast, save, act, app } from './ui.js';
 
@@ -25,43 +25,56 @@ function strip(o) {
     const s = main ? (l.every(x => x.done) ? 'done' : main.state) : did ? 'done' : 'rest', words = { done: 'done', due: 'to do today', ahead: 'planned', missed: 'missed', skipped: 'skipped', before: 'before you started', rest: 'rest' }[s];
     return `<button class="${s} ${k === t ? 'now' : ''}" data-do="day" data-day="${k}" aria-label="${d}: ${main ? `${main.name}, ` : ''}${words}"><span>${d[0]}${d[1]}</span><i>${s === 'done' ? icon('check') : ''}</i></button>`; }).join('')}</div>`;
 }
-const hero = (o, title, text, buttons, id) => `<section class="court">${LINES}<div class="wrap">${strip(o)}<div class="hero" style="padding-top:14px"><div><h1>${title}</h1><p style="margin-top:10px">${text}</p><div class="row" style="margin-top:14px">${buttons}</div></div>${figure(id, { move: true, label: BY_ID[id].name })}</div></div></section>`;
-const go = (t, d, x = '') => `<button class="btn go" style="margin:0" data-do="${d}" ${x}>${t}</button>`;
+const link = (t, h) => `<a class="btn" href="#${h}">${t}</a>`;
+// The whole day on one phone screen: the week, today's workout and one button, then the habit rings below.
+const hero = (o, title, text, button, links, id) => `<section class="court day">${LINES}<div class="wrap"><div class="head date"><p>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${strip(o)}
+  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
+const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`, others = link('Other workouts', 'quick');
+const minsOf = w => (w.mode === 'sets' ? L.estimate({ items: w.items, rest: w.rest ?? cfg().rest }) : Math.round((w.spec.rounds * w.items.length * (w.spec.work + w.spec.rest) + (w.spec.rounds - 1) * w.spec.roundRest) / 60));
 
 function programHero(o) {
-  const p = o.prog, wk = `${p.name} · week ${o.week + 1} of ${p.weeks}`, x = o.due, next = o.next ? `Next: ${o.next.name}, ${dayName(o.next.date)}.` : '';
-  if (st().program.paused) return hero(null, `${p.name} is paused`, 'Pick it up whenever you’re ready. You’ll carry on from the same week.', go('Carry on', 'punpause'), 'deep-squat');
-  if (o.over) return hero(o, `${p.name} complete`, `You finished ${o.count} of ${plural(o.all.length, 'session')}. ${p.repeat ? 'Go again from a higher rung, or try something new.' : 'Pick what’s next.'}`, `${go('Start it again', 'prestart')}<a class="btn" style="text-decoration:none" href="#programs">Other programs</a>`, 'jump-squat');
-  if (o.notYet) return hero(o, `${p.name} starts ${dayName(st().program.from)}`, `First up: ${o.next?.name || o.due?.name}. Rest, or do something light until then.`, go('Do the first one today', 'pearly'), 'deep-squat');
-  if (!x) return hero(o, o.doneToday.length ? 'Done for today' : 'Rest day', `${wk}. ${next}`, '', o.doneToday.length ? 'jumping-jack' : 'childs-pose');
-  if (x.kind === 'walk') return hero(o, 'Brisk walk', `${wk}. 30 to 45 minutes, fast enough that talking takes a little effort.`, go('Tick it off', 'walk', `data-key="${x.key}"`), 'walking-lunge');
+  const p = o.prog, wk = `${p.name}, week ${o.week + 1} of ${p.weeks}`, x = o.due, next = o.next ? `Next: ${o.next.name}, ${dayName(o.next.date)}.` : '', whole = link('My program', `program-${p.id}`);
+  if (st().program.paused) return hero(null, `${p.name} is paused`, 'You’ll carry on from the same week.', go('Carry on', 'punpause'), others, 'deep-squat');
+  if (o.over) return hero(o, `${p.name} complete`, `You finished ${o.count} of ${plural(o.all.length, 'session')}. ${p.repeat ? 'Go again from a higher rung, or try something new.' : 'Pick what’s next.'}`, go('Start it again', 'prestart'), link('Other programs', 'programs') + others, 'jump-squat');
+  if (o.notYet) return hero(o, `${p.name} starts ${dayName(st().program.from)}`, `First up: ${o.next?.name || o.due?.name}.`, go('Do the first one today', 'pearly'), whole + others, 'deep-squat');
+  if (!x) return hero(o, o.doneToday.length ? 'Done for today' : 'Rest day', next || wk, '', whole + others, o.doneToday.length ? 'jumping-jack' : 'childs-pose');
+  if (x.kind === 'walk') return hero(o, 'Brisk walk', '30 to 45 minutes, fast enough that talking takes a little effort.', go('Tick it off', 'walk', `data-key="${x.key}"`), whole + others, 'walking-lunge');
   const w = slotWorkout(x);
-  return hero(o, x.name, `${wk}${x.light ? ', a lighter week on purpose' : ''}.`, go('Start workout', 'pstart', `data-key="${x.key}"`), w.items[0].id);
+  return hero(o, x.name, `${plural(w.items.length, 'exercise')}, about ${minsOf(w)} minutes. ${x.light ? 'A lighter week on purpose' : `Week ${o.week + 1} of ${p.weeks}`}.`, go('Start workout', 'pstart', `data-key="${x.key}"`), link('See exercises', 'session') + others, w.items[0].id);
 }
 const itemList = w => `<ol class="plan">${w.items.map(it => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${dose(w, it) || `${w.spec.work} seconds`}</p></div></li>`).join('')}</ol>`;
+const current = () => st().program && P.overview(st().program, st().sessions, todayKey());
 
 export function today() {
   if (!plan) makePlan();
-  const now = Date.now(), wk = L.weekStart(now), done = L.daysIn(st().sessions, wk, now + 1), goal = cfg().goal, running = st().active, prog = st().program, o = prog && P.overview(prog, st().sessions, todayKey());
-  const did = st().sessions.some(x => L.dayKey(x.start) === L.dayKey(now)), quickFig = plan.items[0].id, w = o?.due && !prog.paused && !o.notYet && !o.over && o.due.kind !== 'walk' ? slotWorkout(o.due) : null;
-  const top = running ? hero(o && !prog.paused ? o : null, 'Workout in progress', `${esc(running.name || 'Your workout')} is paused. Pick up where you left off.`, `${go('Resume workout', 'resume')}<button class="link" data-do="discard">Discard it</button>`, BY_ID[running.items[0].id] ? running.items[0].id : 'pushup')
-    : o ? programHero(o) : hero(null, `${L.FOCUS[plan.focus]}, about ${L.estimate(plan)} minutes`, did ? 'You’ve already trained today. Rest is fine too.' : `${plural(done, 'day')} trained this week, out of a goal of ${goal}.`, go('Start workout', 'start'), quickFig);
+  const now = Date.now(), done = L.daysIn(st().sessions, L.weekStart(now), now + 1), running = st().active, prog = st().program, o = current();
+  const did = st().sessions.some(x => L.dayKey(x.start) === L.dayKey(now));
+  const top = running ? hero(o && !prog.paused ? o : null, 'Workout in progress', `${esc(running.name || 'Your workout')} is paused.`, go('Resume workout', 'resume'), '<button class="btn" data-do="discard">Discard it</button>', BY_ID[running.items[0].id] ? running.items[0].id : 'pushup')
+    : o ? programHero(o) : hero(null, L.FOCUS[plan.focus], did ? 'You’ve already trained today. Rest is fine too.' : `${plural(plan.items.length, 'exercise')}, about ${L.estimate(plan)} minutes. ${done} of ${plural(cfg().goal, 'day')} done this week.`, go('Start workout', 'start'), link('See or change it', 'quick') + link('Programs', 'programs'), plan.items[0].id);
   const missed = o && !prog.paused && !o.notYet && !o.over ? o.missed.slice(-3) : [];
-  main.innerHTML = `${top}${running ? '' : `<div class="wrap">
-  ${app.notices?.() || ''}
-  ${missed.length ? `<section class="sec" style="padding-bottom:0"><h2>Missed, not lost</h2><p class="soft">Your place is safe. Do one today or let it go.</p>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</section>` : ''}
-  ${w ? `<section class="sec" style="padding-bottom:0"><div class="head"><h2>In this session</h2><a class="link" href="#program-${prog.id}">See the whole program</a></div>${w.mode === 'circuit' ? `<p class="soft" style="margin-bottom:8px">${plural(w.spec.rounds, 'round')}, ${w.spec.work} seconds on, ${w.spec.rest} off, ${w.spec.roundRest} seconds between rounds.</p>` : ''}${itemList(w)}</section>` : o ? `<section class="sec" style="padding-bottom:0"><a class="link" href="#program-${prog.id}">See the whole program</a></section>` : `<a class="promo" href="#programs"><strong>Follow a program</strong><span>Lean 2027 plans every day for 12 weeks</span>${icon('right')}</a>`}
-  <p style="margin-top:18px"><a class="link" style="display:inline-block" href="#review">Daily review and weekly goals</a>${line() ? `<br><a class="link" style="display:inline-block" href="#habits">${line()}</a>` : ''}</p>
-  <section class="sec"><div class="head"><h2>${o ? 'Or a quick workout' : 'Your workout'}</h2><button class="link" data-do="shuffle">Shuffle extras</button></div>
-    <form class="opts" id="opts" style="margin-bottom:20px"><fieldset><legend>Train</legend><div class="chips">${chips('focus', Object.entries(L.FOCUS), plan.focus)}</div></fieldset>
+  main.innerHTML = `${top}<div class="wrap">${rings()}${running ? '' : `${app.notices?.() || ''}
+  ${missed.length ? `<section class="sec" style="padding-block:18px"><h2>Missed, not lost</h2>${missed.map(x => `<div class="set"><div><h3>${x.name}</h3><p class="soft small">${niceDay(P.dayTime(x.date))}</p></div><div class="row"><button class="btn" data-do="pmove" data-key="${x.key}" aria-label="Do ${x.name} today">Do it today</button><button class="link" data-do="pskip" data-key="${x.key}" aria-label="Skip ${x.name}">Skip</button></div></div>`).join('')}</section>` : ''}`}</div>`;
+  dressAll();
+}
+const backLink = '<a class="link" style="display:inline-block" href="#today">Back to today</a>';
+// The exercises in today's program session.
+export function session() {
+  const o = current(), w = o?.due && !st().program.paused && o.due.kind !== 'walk' ? slotWorkout(o.due) : null; if (!w) return false;
+  main.innerHTML = `<div class="wrap"><section class="sec">${backLink}<h1 style="margin-bottom:8px">${w.name}</h1><p class="soft" style="margin-bottom:14px">${w.mode === 'circuit' ? `${plural(w.spec.rounds, 'round')}, ${w.spec.work} seconds on, ${w.spec.rest} off, ${w.spec.roundRest} seconds between rounds.` : `About ${minsOf(w)} minutes, plus an optional warm-up and cool-down.`}</p>${itemList(w)}</section><div class="finish"><button class="btn solid" data-do="pstart" data-key="${o.due.key}">Start workout</button></div></div>`;
+  return true;
+}
+// A workout built from your rungs, to adjust before starting.
+export function quick() {
+  if (!plan) makePlan();
+  main.innerHTML = `<div class="wrap"><section class="sec">${backLink}<div class="head" style="flex-wrap:nowrap"><h1 style="font-size:clamp(26px,7.4vw,44px)">Quick workout</h1><button class="btn" style="flex:none;padding-inline:14px" data-do="shuffle">Shuffle</button></div>
+    <form class="opts" id="opts" style="margin:20px 0"><fieldset><legend>Train</legend><div class="chips">${chips('focus', Object.entries(L.FOCUS), plan.focus)}</div></fieldset>
     <fieldset><legend>Time</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), cfg().minutes)}</div></fieldset></form>
     <ol class="plan">${plan.items.map((it, i) => { const e = BY_ID[it.id]; return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a>
       <div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="dose">${it.sets} × ${it.target} <span class="soft" style="font-weight:400">${unit(e)}</span></p></div>
       <button class="icon" data-do="swap" data-i="${i}" aria-label="Swap ${e.name}" title="Swap">${icon('swap')}</button></li>`; }).join('')}</ol>
-    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p>
-    ${o ? '<button class="btn solid" style="margin-top:14px" data-do="start">Start quick workout</button>' : ''}</section></div>`}`;
-  const f = $('#opts');
-  if (f) f.onchange = e => {
+    <p class="soft small" style="margin-top:14px">You’ll alternate between two exercises at a time, with ${plan.rest} seconds of rest after each set.</p></section>
+    <div class="finish"><button class="btn solid" data-do="start">Start, about ${L.estimate(plan)} minutes</button></div></div>`;
+  $('#opts').onchange = e => {
     if (e.target.name === 'focus') pick = e.target.value; else { cfg().minutes = +e.target.value; save(); }
     const id = [e.target.name, e.target.value]; makePlan(); app.render(false); $(`input[name=${id[0]}][value="${id[1]}"]`)?.focus();
   };

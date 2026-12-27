@@ -1,6 +1,6 @@
 // The app opens only for someone signed in. New sign-ups are closed in Supabase, so that means the owner.
 // This hides the screens; what really protects the workouts is the database, which gives rows only to their owner.
-import { client, plain } from './account.js?v=4'; // same address as in index.html, so both share one copy
+import { client, plain } from './account.js?v=5'; // same address as in index.html, so both share one copy
 
 const root = document.documentElement;
 const el = document.createElement('div');

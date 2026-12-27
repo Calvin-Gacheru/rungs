@@ -7,6 +7,7 @@ import * as T from './timers.js';
 import * as S from './store.js';
 import { figure, animate } from './figure.js';
 import { unlock, beep, buzz, say, hush, stayAwake } from './sound.js';
+import { confetti, shareBtn } from './party.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, icon, LINES, chips, clockText, toast, save, confirmBox, act, app } from './ui.js';
 
 let tickT, lastSec, spoke;
@@ -149,17 +150,18 @@ function logSet(n) {
 /* ---------- summary ---------- */
 export function finish() {
   const a = st().active, now = Date.now(); stopPlayer(); hush();
-  const ex = T.results(a, cfg());
+  const ex = T.results(a, cfg()); $('#toast').classList.remove('on');
   if (!ex.length) { st().active = null; save(); toast('Nothing was logged, so nothing was saved.'); location.hash = '#today'; return; }
   const before = st().sessions, end = a.start + T.spent(a, now), count = ex.reduce((n, e) => n + e.sets.length, 0);
   const recs = ex.filter(e => { const o = L.best(e.id, before); return !e.by && o && Math.max(...e.sets) > o; });
+  const top = e => `${Math.max(...e.sets)}${BY_ID[e.id].hold || e.by === 'sec' ? ' s' : ''}`;
   const ses = { id: now, start: a.start, end, focus: a.focus, ex, note: '', mode: a.mode, ...(a.name && { name: a.name }), ...(a.src && { src: a.src }), ...(a.rounds && { rounds: a.rounds }), ...(a.light && { light: true }) };
   st().sessions = [...before, ses].sort((x, y) => x.start - y.start); st().active = null; app.changed(); const extra = app.saved?.(ses, a) || ''; save();
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px"><h1>Workout saved</h1>
+  main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px">${recs.length ? `<p class="tag on" style="display:inline-block">New best${recs.length === 1 ? '' : 's'}</p><h1 style="margin-top:12px">${recs.length === 1 ? `${BY_ID[recs[0].id].name}: ${Math.max(...recs[0].sets)} ${unit(BY_ID[recs[0].id])}` : `${recs.length} records in one workout`}</h1>${recs.length === 1 ? '' : `<ul class="warm" style="margin-top:12px">${recs.map(e => `<li><b>${BY_ID[e.id].name}</b><span>${top(e)}</span></li>`).join('')}</ul>`}` : '<h1>Workout saved</h1>'}
     <dl class="stats" style="padding-bottom:0"><div><dt>minutes</dt><dd class="big">${Math.round((end - a.start) / 6e4)}</dd></div><div><dt>${a.rounds ? 'rounds' : 'sets'}</dt><dd class="big">${a.rounds || count}</dd></div><div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div></dl></div></section>
   <div class="wrap"><section class="sec" style="padding-bottom:0"><form id="feel"><fieldset><legend>How did it feel?</legend><div class="chips">${chips('feel', Object.entries(L.FEEL), '')}</div></fieldset><p class="soft small" id="feelnote" role="status" style="margin-top:10px">Your answer shapes what comes next.</p></form></section>${extra}<div id="ups"></div>
   <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note (optional)<textarea id="note" rows="2" maxlength="500" placeholder="Anything to remember for next time?"></textarea></label>
-  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#review">See today’s review</a></div></section></div>`;
+  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a>${shareBtn({ over: new Date(end).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), title: recs.length ? 'New personal best' : ses.name || 'Workout done', big: recs.length === 1 ? Math.max(...recs[0].sets) : a.rounds || count, unit: recs.length === 1 ? `${unit(BY_ID[recs[0].id])}, ${BY_ID[recs[0].id].name.toLowerCase()}` : `${a.rounds ? 'rounds' : 'sets'} in ${plural(Math.max(1, Math.round((end - a.start) / 6e4)), 'minute')}`, rows: ex.map(e => [BY_ID[e.id].name, top(e)]) })}<a class="btn" style="text-decoration:none;color:inherit" href="#progress">See your week</a></div></section></div>`;
   // Offer the next rung only from the rung the person is actually on.
   const ups = () => {
     const l = a.light ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
@@ -168,7 +170,7 @@ export function finish() {
   ups();
   $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung below.' : 'Next week’s targets go up as usual.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
-  scrollTo(0, 0);
+  scrollTo(0, 0); if (recs.length || /Earned today/.test(extra)) confetti();
 }
 export const exList = x => (x.ex.length ? `<ul>${x.ex.map(e => `<li><span>${BY_ID[e.id].name}</span><b>${x.mode === 'amrap' ? `${e.sets.length} × ${e.sets[0]}` : e.sets.join(', ')}${BY_ID[e.id].hold || e.by === 'sec' ? ' s' : ''}</b></li>`).join('')}</ul>` : '');
 
