@@ -1,10 +1,11 @@
 import { clean, HOME_KIT } from './logic.js';
+import { GOALS } from './stats.js';
 const KEY = 'rungs.v1';
 export const DEFAULTS = {
   v: 1, setup: false,
-  settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 90, goal: 3, minutes: 30, level: 1 },
+  settings: { bar: true, kit: HOME_KIT, sound: true, voice: true, vibrate: true, awake: true, guide: true, rest: 90, goal: 3, minutes: 30, level: 1, body: false },
   levels: { push: 'pushup', pull: 'dead-hang', row: 'towel-row', legs: 'squat', abs: 'plank', dips: 'bent-dip', back: 'superman-hold' },
-  sessions: [], active: null, favs: [], routines: [], program: null,
+  sessions: [], active: null, favs: [], routines: [], program: null, goals: GOALS, body: [], backupAt: 0,
 };
 const fresh = () => structuredClone(DEFAULTS);
 export let state = load();

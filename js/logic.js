@@ -1,6 +1,7 @@
 // Pure rules: no DOM, no storage. Tested in test/logic.test.js.
 import { cleanRoutine, W_BY_ID } from './workouts.js';
 import { cleanProgram } from './plan.js';
+import { GOALS, cleanGoal, cleanBody } from './stats.js';
 import { EXERCISES, BY_ID, GROUPS, KIT, MUSCLES, isVariant } from './exercises.js';
 
 export const FOCUS = { full: 'Full body', push: 'Push', pull: 'Pull', legs: 'Legs', abs: 'Abs' };
@@ -136,7 +137,7 @@ export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.
 
 // Accept only well-formed data from a backup file; returns null if it isn't one.
 export const FEEL = { easy: 'Too easy', right: 'About right', hard: 'Too hard' };
-const MODE = ['sets', 'circuit', 'tabata', 'emom', 'amrap', 'walk'], text = (v, n) => String(v || '').slice(0, n);
+const MODE = ['sets', 'circuit', 'tabata', 'emom', 'amrap', 'walk', 'test'], text = (v, n) => String(v || '').slice(0, n);
 export function clean(raw, defaults) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sessions)) return null;
   const num = (v, a, b, d) => (Number.isFinite(v) && v >= a && v <= b ? v : d);
@@ -151,7 +152,9 @@ export function clean(raw, defaults) {
   })).filter(x => x.ex.length || x.mode === 'walk').sort((a, b) => a.start - b.start);
   const list = (v, f, n = 200) => (Array.isArray(v) ? v.map(f).filter(Boolean).slice(0, n) : []);
   return { v: 1, setup: true, levels, sessions, active: null,
-    favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), program: cleanProgram(raw.program), settings: {
+    favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), program: cleanProgram(raw.program),
+    goals: Array.isArray(raw.goals) ? list(raw.goals, cleanGoal, 50) : structuredClone(GOALS), body: list(raw.body, cleanBody, 5000).sort((a, b) => (a.d < b.d ? -1 : 1)), backupAt: num(raw.backupAt, 0, 1e6, 0), settings: {
+    body: s.body === true,
     kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],
     bar: typeof s.bar === 'boolean' ? s.bar : D.bar, ...Object.fromEntries(['sound', 'voice', 'vibrate', 'awake', 'guide'].map(k => [k, typeof s[k] === 'boolean' ? s[k] : D[k] ?? true])),
     rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes), level: num(s.level, 0, 2, D.level ?? 1) } };

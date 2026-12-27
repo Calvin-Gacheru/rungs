@@ -1,7 +1,7 @@
 // Network first, so a new deploy shows up at once; the saved copy is used when offline.
-const CACHE = 'rungs-7';
+const CACHE = 'rungs-8';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'fonts/archivo.woff2', 'icons/icon.svg', 'icons/icon-192.png',
-  'js/app.js', 'js/exercises.js', 'js/logic.js', 'js/store.js', 'js/figure.js', 'js/poses.js', 'js/ui.js', 'js/library.js', 'js/muscles.js', 'js/timers.js', 'js/sound.js', 'js/player.js', 'js/builder.js', 'js/workouts.js', 'js/browse.js', 'js/programs.js', 'js/plan.js', 'js/plans.js', 'js/today.js', 'js/setup.js', 'js/athlete.js'];
+  'js/app.js', 'js/exercises.js', 'js/logic.js', 'js/store.js', 'js/figure.js', 'js/poses.js', 'js/ui.js', 'js/library.js', 'js/muscles.js', 'js/timers.js', 'js/sound.js', 'js/player.js', 'js/builder.js', 'js/workouts.js', 'js/browse.js', 'js/programs.js', 'js/plan.js', 'js/plans.js', 'js/today.js', 'js/setup.js', 'js/stats.js', 'js/charts.js', 'js/progress.js', 'js/body.js', 'js/athlete.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rungs-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
