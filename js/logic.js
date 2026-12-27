@@ -133,6 +133,8 @@ export function suggest(sessions, s) {
   for (const x of sessions) for (const e of x.ex) { const k = AREA[BY_ID[e.id]?.group]; if (k in seen) seen[k] = Math.max(seen[k], x.start); }
   return Object.keys(seen).sort((a, b) => seen[a] - seen[b])[0];
 }
+// Weekdays to offer someone who only said how many days they train. Monday is 0.
+export const spread = n => [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]][n];
 export const best = (id, sessions) => Math.max(0, ...sessions.flatMap(x => x.ex.filter(e => e.id === id && !e.by).flatMap(e => e.sets)));
 
 // Accept only well-formed data from a backup file; returns null if it isn't one.
@@ -151,10 +153,10 @@ export function clean(raw, defaults) {
     ex: x.ex.filter(e => e && BY_ID[e.id] && Array.isArray(e.sets)).map(e => ({ id: e.id, sets: e.sets.filter(n => Number.isFinite(n) && n > 0 && n < 10000).map(Math.round), ...(['sec', 'rep'].includes(e.by) && { by: e.by }) })).filter(e => e.sets.length),
   })).filter(x => x.ex.length || x.mode === 'walk').sort((a, b) => a.start - b.start);
   const list = (v, f, n = 200) => (Array.isArray(v) ? v.map(f).filter(Boolean).slice(0, n) : []);
-  return { v: 1, setup: true, levels, sessions, active: null,
+  return { v: 1, setup: true, noted: raw.noted === true, levels, sessions, active: null,
     favs: list(raw.favs, id => W_BY_ID[id] && id), routines: list(raw.routines, cleanRoutine), program: cleanProgram(raw.program),
     goals: Array.isArray(raw.goals) ? list(raw.goals, cleanGoal, 50) : structuredClone(GOALS), body: list(raw.body, cleanBody, 5000).sort((a, b) => (a.d < b.d ? -1 : 1)), backupAt: num(raw.backupAt, 0, 1e6, 0), settings: {
-    body: s.body === true,
+    body: s.body === true, days: Array.isArray(s.days) && s.days.some(d => Number.isInteger(d) && d >= 0 && d < 7) ? [...new Set(s.days.filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort() : null,
     kit: Array.isArray(s.kit) ? s.kit.filter(k => KIT[k] && k !== 'bar') : [...HOME_KIT],
     bar: typeof s.bar === 'boolean' ? s.bar : D.bar, ...Object.fromEntries(['sound', 'voice', 'vibrate', 'awake', 'guide'].map(k => [k, typeof s[k] === 'boolean' ? s[k] : D[k] ?? true])),
     rest: num(s.rest, 15, 300, D.rest), goal: num(s.goal, 1, 7, D.goal), minutes: num(s.minutes, 10, 60, D.minutes), level: num(s.level, 0, 2, D.level ?? 1) } };

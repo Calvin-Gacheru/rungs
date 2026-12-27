@@ -7,7 +7,7 @@ import { player, stopPlayer, wakeUp } from './player.js';
 import { timer } from './builder.js';
 import { today, forget } from './today.js';
 import { programs, program, tick } from './plans.js';
-import { setup } from './setup.js';
+import { setup, SAFETY } from './setup.js';
 import { workouts, workout, routine } from './browse.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { stopCharts } from './charts.js';
@@ -28,19 +28,20 @@ function settings() {
     <section class="sec"><h2>Your data</h2><p style="max-width:60ch">Workouts are saved in this browser, on this device only. Download a backup before you clear your browser or change phones.</p>
       <div class="row" style="margin-top:16px"><button class="btn" data-do="export">Download backup</button><button class="btn" data-do="import">Restore backup</button><button class="btn" data-do="csv">Export history as CSV</button><input type="file" id="file" accept=".json,application/json" hidden></div>
       <div class="row" style="margin-top:14px"><button class="link" data-do="replace-levels">Redo the starting questions</button><button class="link" style="color:var(--bad)" data-do="wipe">Erase everything</button></div></section></div>`;
-  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) s[k] = $(`#c-${k}`).checked; s.goal = +$('#c-goal').value; s.rest = +$('#c-rest').value; app.changed(); save(); };
+  $('#cfg').onchange = () => { s.bar = $('#c-bar').checked; s.kit = new FormData($('#cfg')).getAll('kit'); for (const k of ['voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) s[k] = $(`#c-${k}`).checked; if (s.goal !== +$('#c-goal').value) { s.goal = +$('#c-goal').value; s.days = L.spread(s.goal); } s.rest = +$('#c-rest').value; app.changed(); save(); };
   $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
-    e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup.');
-    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { S.replace(c); app.changed(); render(); toast('Backup restored'); });
+    e.target.value = ''; if (!c) return toast('That file isn’t a Rungs backup. Choose the .json file you downloaded from Settings.');
+    confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { const old = st(); S.replace(c); app.changed(); render(); toast('Backup restored', 'Undo', () => { S.replace(old); app.changed(); render(); }); });
   };
 }
 /* ---------- actions ---------- */
 Object.assign(act, {
   export: () => saveFile(`rungs-backup-${L.dayKey(Date.now())}.json`, 'application/json', JSON.stringify({ ...st(), active: null }, null, 1)).then(ok => { if (!ok) return; st().backupAt = st().sessions.length; save(); toast('Backup saved'); render(false); }),
+  noted: () => { st().noted = true; save(); render(false); }, nosetup: () => { st().setup = true; save(); location.hash = '#today'; render(); },
   import: () => $('#file').click(),
   'replace-levels': () => { st().setup = false; save(); location.hash = '#today'; },
-  wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. This can’t be undone.', 'Erase', () => { S.reset(); app.changed(); location.hash = '#today'; render(); }),
+  wipe: () => confirmBox('Erase everything?', 'All workouts, rungs and settings on this device will be deleted. Download a backup first if you might want them.', 'Erase', () => { const old = st(); S.reset(); app.changed(); location.hash = '#today'; render(); toast('Everything erased', 'Undo', () => { S.replace(old); app.changed(); render(); }); }),
 });
 
 /* ---------- routes ---------- */
@@ -62,12 +63,16 @@ function render(top = true) {
   else { sec = 'today'; st().setup ? today() : setup(); }
   if (sec === 'move') sec = 'moves';
   $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['workouts', 'Workouts'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
+  document.title = `${$('h1', main)?.textContent || 'Today'} · Rungs`;
   if (top) scrollTo(0, 0);
   animate();
 }
-app.render = render; app.changed = forget; app.saved = (ses, a) => tick(ses, a) + announce(ses); app.notices = notices;
+app.render = render; app.changed = forget; app.saved = (ses, a) => tick(ses, a) + announce(ses); app.notices = () => (st().noted ? '' : `<section class="sec" style="padding-bottom:0"><div class="note"><p><strong>Before you train.</strong> ${SAFETY}</p><button class="btn" data-do="noted">Got it</button></div></section>`) + notices();
 app.dayList = l => `<ul class="log" style="margin-top:8px">${l.map(entry).join('')}</ul>`;
 wakeUp();
-addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') render(); });
+addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') { render(); main.focus({ preventScroll: true }); } });
 render();
+if (S.damaged) toast('Your saved data couldn’t be read. A copy was kept, and you can restore a backup in Settings.');
+S.follow(() => { if (location.hash !== '#workout') { app.changed(); render(false); } });
+if (st().sessions.length) navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear workouts to free up space
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

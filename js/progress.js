@@ -91,7 +91,7 @@ function editor(id) {
   let rows = old ? structuredClone(old.ex) : [{ id: L.current('push', st().levels, cfg()).id, sets: [] }];
   dlg.onclick = null;
   dlg.innerHTML = `<form id="ed"><div class="head"><h2>${old ? 'Edit workout' : 'Add a past workout'}</h2><button type="button" class="icon" data-do="close" aria-label="Close">${icon('close')}</button></div>
-    <label class="f">Date<input type="date" id="ed-date" required max="${L.dayKey(Date.now())}" value="${L.dayKey(old ? old.start : Date.now())}"></label><div id="rows" style="display:grid;gap:14px"></div>
+    <label class="f">Date<input type="date" id="ed-date" required max="${L.dayKey(Date.now())}" value="${L.dayKey(old ? old.start : Date.now())}"></label><label class="f">Minutes<input type="number" inputmode="numeric" id="ed-min" min="0" max="600" value="${old ? N.minutes(old) || '' : ''}"></label><div id="rows" style="display:grid;gap:14px"></div>
     <label class="f">Add an exercise<select id="ed-add"><option value="">Choose…</option>${Object.entries(GROUPS).map(([g, G]) => `<optgroup label="${G.name}">${EXERCISES.filter(e => e.group === g).map(e => `<option value="${e.id}">${e.name}</option>`).join('')}</optgroup>`).join('')}</select></label>
     <label class="f">Note<textarea id="ed-note" rows="2" maxlength="500"></textarea></label>
     <div class="row"><button class="btn solid">Save</button>${old ? '<button type="button" class="btn bad" id="ed-del">Delete workout</button>' : ''}</div></form>`;
@@ -104,10 +104,10 @@ function editor(id) {
   $('#ed').onsubmit = e => {
     e.preventDefault(); read();
     const ex = rows.map(r => ({ ...r, sets: r.sets.filter(n => n > 0) })).filter(r => r.sets.length);
-    if (!ex.length) return toastIn('Enter at least one set.');
+    if (!ex.length && old?.mode !== 'walk') return toastIn('Enter at least one set.');
     const [y, m, d] = $('#ed-date').value.split('-').map(Number);
     const base = new Date(old ? old.start : Date.now()); base.setFullYear(y, m - 1, d); const start = base.getTime();
-    const x = { ...old, id: old?.id ?? Date.now(), start, end: old ? start + (old.end - old.start) : start, focus: old?.focus ?? guess(ex), ex, note: $('#ed-note').value.trim() };
+    const x = { ...old, id: old?.id ?? Date.now(), start, end: old && +$('#ed-min').value === N.minutes(old) ? start + (old.end - old.start) : start + $('#ed-min').value * 6e4, focus: old?.focus ?? guess(ex), ex, note: $('#ed-note').value.trim() };
     st().sessions = [...st().sessions.filter(o => o !== old), x].sort((a, b) => a.start - b.start); app.changed(); save(); dlg.close(); app.render(false); toast('Workout saved');
   };
   const del = $('#ed-del');

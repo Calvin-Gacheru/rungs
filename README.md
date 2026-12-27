@@ -2,9 +2,10 @@
 
 A home calisthenics app. It gives you a workout for the time and kit you have, times your rest, logs every set, and tells you when you're ready for a harder version.
 
-- **Five ladders:** push-ups, pull-ups, rows (for when you have no bar), squats and abs. 47 exercises in all, each with an animated figure, instructions and the mistake to watch for.
-- **Workouts:** full body, push, pull, legs or abs, in 15, 30 or 45 minutes. Swap any exercise.
-- **Progress:** training calendar, weekly streak, best-set charts and editable history.
+- **116 exercises** in ladders from easy to hard, each with a shaded, animated figure, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
+- **46 ready-made workouts** in three versions, plus your own routines. Sets, circuits, Tabata, EMOM and AMRAP, with voice cues and a guided warm-up and cool-down.
+- **Six programs** on a real calendar, from a 30-day foundation to the 12-week Lean 2027. Pause, restart or move a missed day; missing one never resets anything. Reminders come as a calendar file.
+- **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **Offline:** works without a connection and installs to your phone's home screen.
 - **Private:** no account and no server. Workouts stay in your browser; use Settings to download or restore a backup.
 
@@ -26,21 +27,34 @@ In the GitHub repo: **Settings > Pages > Deploy from a branch > main, / (root) >
 - Work at the hardest version you can do for three sets inside its rep range.
 - Each target is your weakest set last time plus one rep (or five seconds).
 - Three sets at the top of the range means you're ready for the next rung.
-- Up to three training days a week suggests full body. Four or more rotates push, pull and legs.
+- For quick workouts, up to three training days a week suggests full body. Four or more rotates push, pull and legs.
 
 The three-set, hardest-version-you-can-do idea and the paired exercises follow the [r/bodyweightfitness Recommended Routine](https://www.reddit.com/r/bodyweightfitness/wiki/kb/recommended_routine/).
 
 ## Change it
 
-| File | What's in it |
+| File in `js/` | What's in it |
 | --- | --- |
-| `js/exercises.js` | Every exercise, its rep range and instructions |
-| `js/logic.js` | Workout generator, targets, level-ups, streaks |
-| `js/figure.js` | Poses, equipment and the gym floor |
-| `js/athlete.js` | The shaded body: outlines, light and clothing |
-| `js/app.js` | Screens and the workout player |
-| `js/store.js` | Saving to the browser |
+| `exercises.js` | Every exercise: rep range, muscles, kit and instructions |
+| `poses.js`, `figure.js`, `athlete.js` | Joint positions, equipment and the shaded body |
+| `workouts.js`, `browse.js`, `builder.js` | Ready-made workouts, their screens, routines and the timer |
+| `programs.js`, `plan.js`, `plans.js` | Programs, the calendar rules, and their screens |
+| `logic.js` | Targets, level-ups, the workout generator, and checking saved data |
+| `timers.js`, `player.js`, `sound.js` | Timed modes, the workout player, voice and beeps |
+| `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
+| `start.js`, `setup.js`, `today.js` | First-run questions and the Today screen |
+| `store.js` | Saving to the browser |
 
-To add an exercise, add a line to `exercises.js` and a pose with the same id to `figure.js`.
+Files with rules in them (`logic`, `plan`, `stats`, `start`, `timers`, `workouts`) don't touch the page, so `npm test` can check them.
+
+**Add an exercise.** Add an `x(...)` line in `exercises.js`, in ladder order within its group, and a pose with the same id in `poses.js`. The comment at the top of `poses.js` explains the options.
+
+**Add a workout.** Add an entry to `WORKOUTS` in `workouts.js`. The tests check that its length is within 15% of its label and that it only uses the kit it lists.
+
+**Add a program.** Add an entry to `PROGRAMS` in `programs.js`. `week(w)` returns that week's sessions, `days` the usual weekdays, and `drop` which sessions go first when someone trains fewer days.
+
+**Add a file.** List it in `FILES` in `sw.js` and raise the cache number there, or it won't work offline.
+
+**Add saved data.** Give it a default in `store.js` and keep it in `clean()` in `logic.js`. Anything `clean()` doesn't know is dropped when the app loads.
 
 The Archivo typeface is under the SIL Open Font License (`fonts/OFL.txt`).

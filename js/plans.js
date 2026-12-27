@@ -26,11 +26,11 @@ export function program(id) {
   return true;
 }
 // Used to start, restart and change days.
-function form(id, mode) {
-  const p = P_BY_ID[id], pr = st().program, days = mode === 'days' ? pr.days : p.days, next = P.addDays(P.monday(key()), 7), isMon = P.monday(key()) === key();
+function form(id, mode, best = 0) {
+  const p = P_BY_ID[id], pr = st().program, mine = cfg().days, days = mode === 'days' ? pr.days : mine && mine.length <= p.days.length ? mine : p.days, next = P.addDays(P.monday(key()), 7), isMon = P.monday(key()) === key();
   sheet(mode === 'days' ? 'Change training days' : `Start ${p.name}`, `<form id="pf" style="margin-top:16px"><fieldset><legend>Training days</legend><div class="chips">${chips('d', P.DAYS.map((d, i) => [i, d.slice(0, 3)]), days, 'checkbox')}</div><p class="soft small" style="margin-top:8px">Written for ${plural(p.days.length, 'day')} a week. With fewer, the least important sessions are left out.</p></fieldset>
     ${mode === 'days' ? '' : `<fieldset><legend>Start</legend><div class="chips">${chips('from', [[key(), 'Today'], [next, `Monday, ${new Date(P.dayTime(next)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`]], isMon ? key() : next)}</div></fieldset>`}
-    ${p.asksBest && mode !== 'days' ? `<label class="f">Your best set of push-ups<input type="number" inputmode="numeric" name="best" min="1" max="500" required value="${Math.max(closestBest(), pr?.base || 0) || ''}"></label>` : ''}<p class="err" role="alert" style="color:var(--bad)" hidden></p><button class="btn solid">${mode === 'days' ? 'Save days' : 'Start program'}</button></form>`);
+    ${p.asksBest && mode !== 'days' ? `<label class="f">Your best set of push-ups<input type="number" inputmode="numeric" name="best" min="1" max="500" required value="${Math.max(closestBest(), pr?.base || 0, best) || ''}"></label>` : ''}<p class="err" role="alert" style="color:var(--bad)" hidden></p><button class="btn solid">${mode === 'days' ? 'Save days' : 'Start program'}</button></form>`);
   $('#pf').onsubmit = e => {
     e.preventDefault(); const f = new FormData(e.target), d = f.getAll('d').map(Number); if (!d.length) { const m = $('#pf .err'); m.hidden = false; m.textContent = 'Pick at least one day.'; return; }
     dlg.close();
@@ -41,7 +41,7 @@ function form(id, mode) {
 }
 const change = (msg, fn) => { const old = structuredClone(st().program); fn(st().program); save(); app.render(false); toast(msg, 'Undo', () => { st().program = old; save(); app.render(false); }); };
 Object.assign(act, {
-  pbegin: b => (st().program ? confirmBox(`Switch from ${P_BY_ID[st().program.id].name}?`, 'Your saved workouts stay. Only your place in the current program is replaced.', 'Switch', () => form(b.dataset.id)) : form(b.dataset.id)),
+  pbegin: b => (st().program ? confirmBox(`Switch from ${P_BY_ID[st().program.id].name}?`, 'Your saved workouts stay. Only your place in the current program is replaced.', 'Switch', () => form(b.dataset.id)) : form(b.dataset.id, '', +b.dataset.best || 0)),
   prestart: () => form(st().program.id), pdays: () => form(st().program.id, 'days'),
   pearly: () => change('Started today', p => { P.moveTo(p, P.slots(p, new Set())[0].key, key()); p.from = key(); }),
   ppause: () => change('Program paused', p => P.pause(p, key())), punpause: () => change('Welcome back. Same week, same plan.', p => P.unpause(p, key())),
