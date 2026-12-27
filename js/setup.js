@@ -11,16 +11,16 @@ export const SAFETY = 'Stop any exercise that causes sharp pain. If you have an 
 const ask = (k, t, u) => `<label class="f">${t}<input type="number" inputmode="numeric" min="0" max="${u === 'seconds' ? 3600 : 500}" name="${k}" placeholder="${u}"></label>`;
 export function setup() {
   const s = cfg(), first = !st().sessions.length;
-  main.innerHTML = `<section class="court"><div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">A minute of questions, then a program that fits. You can change everything later.</p></div>${figure('pushup', { move: true })}</div></section>
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">A few questions, then your program.</p></div>${figure('pushup', { move: true })}</div></section>
   <form class="wrap" id="place" novalidate><section class="sec" style="display:grid;gap:26px">
-    <fieldset><legend>What do you want most?</legend><div class="chips">${chips('aim', Object.entries(AIMS), 'lean')}</div></fieldset>
-    <fieldset><legend>How often have you trained lately?</legend><div class="chips">${chips('exp', Object.entries(EXPERIENCE), first ? 'some' : 'regular')}</div></fieldset>
-    <fieldset><legend>What do you have at home?</legend><div class="chips">${chips('kit', Object.entries(KIT), [...s.kit, ...(s.bar ? ['bar'] : [])], 'checkbox')}</div></fieldset>
-    <fieldset><legend>Which days can you train?</legend><div class="chips">${chips('d', P.DAYS.map((d, i) => [i, d.slice(0, 3)]), s.days || L.spread(s.goal), 'checkbox')}</div></fieldset>
-    <fieldset><legend>Time for a session</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), s.minutes)}</div></fieldset>
-    <fieldset><legend>Your best right now</legend><p class="soft small" style="margin-bottom:10px">Your last honest try. Leave any blank ${first ? 'if you don’t know' : 'to keep the rung you’re on'}.</p><div class="asks">${ask('push', 'Push-ups in a row', 'reps')}${ask('pull', 'Pull-ups in a row', 'reps')}${ask('squat', 'Squats in a row', 'reps')}${ask('plank', 'Longest plank', 'seconds')}</div></fieldset>
+    <fieldset><legend>Goal</legend><div class="chips">${chips('aim', Object.entries(AIMS), 'lean')}</div></fieldset>
+    <fieldset><legend>Recent training</legend><div class="chips">${chips('exp', Object.entries(EXPERIENCE), first ? 'some' : 'regular')}</div></fieldset>
+    <fieldset><legend>Equipment</legend><div class="chips">${chips('kit', Object.entries(KIT), [...s.kit, ...(s.bar ? ['bar'] : [])], 'checkbox')}</div></fieldset>
+    <fieldset><legend>Training days</legend><div class="chips">${chips('d', P.DAYS.map((d, i) => [i, d.slice(0, 3)]), s.days || L.spread(s.goal), 'checkbox')}</div></fieldset>
+    <fieldset><legend>Session length</legend><div class="chips">${chips('minutes', [15, 30, 45].map(m => [m, `${m} min`]), s.minutes)}</div></fieldset>
+    <fieldset><legend>Current best</legend><p class="soft small" style="margin-bottom:10px">Leave blank ${first ? 'if you’re not sure' : 'to keep your rung'}</p><div class="asks">${ask('push', 'Push-ups in a row', 'reps')}${ask('pull', 'Pull-ups in a row', 'reps')}${ask('squat', 'Squats in a row', 'reps')}${ask('plank', 'Longest plank', 'seconds')}</div></fieldset>
     <p class="note">${SAFETY}</p>
-    <div class="finish"><p class="err" role="alert" style="color:var(--bad);margin-bottom:10px" hidden>Pick at least one training day.</p><div class="row"><button class="btn solid">See my program</button><button type="button" class="btn" data-do="nosetup">${first ? 'Skip' : 'Keep what I have'}</button></div></div>
+    <div class="finish"><p class="err" role="alert" style="color:var(--bad);margin-bottom:10px" hidden>Pick at least one training day.</p><div class="row"><button class="btn solid">See my program</button><button type="button" class="btn" data-do="nosetup">${first ? 'Skip' : 'Cancel'}</button></div></div>
   </section></form>`;
   // Data arriving from the account replaces these questions, unless someone has started answering them.
   $('#place').oninput = e => { e.currentTarget.dataset.touched = ''; keep(e.currentTarget); };
@@ -50,14 +50,14 @@ function apply(form) {
 // Going to another page with questions answered counts as finishing them, so they never have to be filled in twice.
 export function settle() {
   const f = $('#place'); if (!f || !draft() || /^#?(today|main)?$/.test(location.hash)) return;
-  if (apply(f)) toast('Your answers are saved. Change them any time in Settings.');
+  if (apply(f)) toast('Answers saved');
 }
 function result(a) {
   const r = recommend(a), p = P_BY_ID[r.id], g = L.activeGroups(cfg()), s = cfg();
   const w = P.session(P.begin(p.id, P.monday(L.dayKey(Date.now())), { base: a.push || 10 }), { w: 1, i: 0 }, { levels: st().levels, settings: s, sessions: st().sessions, best: a.push || 0 }), mins = w.items && w.mode !== 'circuit' ? L.estimate({ items: w.items, rest: w.rest || s.rest }) : 0;
-  main.innerHTML = `<section class="court"><div class="wrap hero"><div><p>We suggest</p><h1>${p.name}</h1><p style="margin-top:10px">${r.why}</p><div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="pbegin" data-id="${p.id}" data-best="${a.push || ''}">Set it up</button><a class="btn" style="text-decoration:none" href="#program-${p.id}">Look inside</a></div></div>${figure(L.current(g[0], st().levels, s).id, { move: true })}</div></section>
-  <div class="wrap"><section class="sec"><p>${p.weeks} weeks, up to ${plural(p.days.length, 'day')} a week. ${s.days.length < p.days.length ? `You picked ${s.days.length}, so the least important sessions are left out.` : ''}${mins > s.minutes + 5 ? ` Full sessions take about ${mins} minutes, longer than the ${s.minutes} you asked for. On short days, use a quick workout from Today.` : ''}</p>
-    <h2 style="margin:26px 0 12px">Your starting rungs</h2><ol class="plan">${g.map(k => { const e = L.current(k, st().levels, s); return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a><div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="soft small">${e.lo} to ${e.hi} ${e.hold ? 'seconds' : 'reps'}</p></div></li>`; }).join('')}</ol>
-    <div class="row" style="margin-top:20px"><a class="btn" style="text-decoration:none" href="#programs">See all programs</a><button class="btn" data-do="nosetup">Just give me a workout</button></div></section></div>`;
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><p class="meta">Recommended</p><h1>${p.name}</h1><p style="margin-top:10px">${r.why}</p><div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="pbegin" data-id="${p.id}" data-best="${a.push || ''}">Start program</button><a class="btn" href="#program-${p.id}">Details</a></div></div>${figure(L.current(g[0], st().levels, s).id, { move: true })}</div></section>
+  <div class="wrap"><section class="sec"><p>${p.weeks} weeks, ${p.days.length} days a week. ${s.days.length < p.days.length ? `With ${s.days.length}, the least important sessions are left out.` : ''}${mins > s.minutes + 5 ? ` Full sessions take about ${mins} minutes.` : ''}</p>
+    <h2 style="margin:26px 0 12px">Starting rungs</h2><ol class="plan">${g.map(k => { const e = L.current(k, st().levels, s); return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a><div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="soft small">${e.lo} to ${e.hi} ${e.hold ? 'seconds' : 'reps'}</p></div></li>`; }).join('')}</ol>
+    <div class="row" style="margin-top:20px"><a class="btn" href="#programs">All programs</a><button class="btn" data-do="nosetup">Skip for now</button></div></section></div>`;
   scrollTo(0, 0); animate(); main.focus({ preventScroll: true });
 }

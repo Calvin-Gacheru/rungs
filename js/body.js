@@ -4,22 +4,22 @@ import * as N from './stats.js';
 import { figure } from './figure.js';
 import { chart, mount } from './charts.js';
 import { unlock, beep, say } from './sound.js';
-import { $, main, dlg, st, cfg, clockText, niceDay, sheet, toast, save, act, app } from './ui.js';
+import { $, main, dlg, st, cfg, clockText, niceDay, sheet, toast, back, save, act, app } from './ui.js';
 
 export const burned = list => { if (!cfg().body) return 0; return list.reduce((n, x) => n + (N.kcal(x, N.weightOn(st().body, x.start)) || 0), 0); };
 const series = k => st().body.filter(b => b[k]).map(b => ({ t: new Date(`${b.d}T12:00`).getTime(), v: b[k] })), KINDS = [['kg', 'Weight', 'kg'], ['waist', 'Waist', 'cm']];
 export function bodyLog() {
   const has = KINDS.filter(([k]) => series(k).length), last = [...st().body].reverse().slice(0, 5);
-  return `<section class="sec" style="padding-top:0"><div class="head"><h2>Weight and waist</h2><button class="btn" data-do="weigh">Add an entry</button></div>${has.length ? `<div class="multi">${has.map(([k, t, u]) => `<div><h3>${t}</h3>${chart(`b-${k}`, series(k), { name: t, unit: u, h: 170 })}</div>`).join('')}</div><ul class="log pb" style="margin-top:12px">${last.map(b => `<li><span>${niceDay(new Date(`${b.d}T12:00`))}</span><strong>${[b.kg && `${b.kg} kg`, b.waist && `${b.waist} cm`].filter(Boolean).join(', ')}</strong><button class="link" data-do="weigh" data-d="${b.d}" aria-label="Edit entry for ${b.d}">Edit</button></li>`).join('')}</ul>` : '<div class="empty"><h3>Nothing logged</h3><p>Once a week, at the same time of day, is plenty. Weight moves up and down daily, so watch the trend.</p></div>'}</section>`;
+  return `<section class="sec" style="padding-top:0"><div class="head"><h2>Weight and waist</h2><button class="btn" data-do="weigh">Add</button></div>${has.length ? `<div class="multi">${has.map(([k, t, u]) => `<div><h3>${t}</h3>${chart(`b-${k}`, series(k), { name: t, unit: u, h: 170 })}</div>`).join('')}</div><ul class="log pb" style="margin-top:12px">${last.map(b => `<li><span>${niceDay(new Date(`${b.d}T12:00`))}</span><strong>${[b.kg && `${b.kg} kg`, b.waist && `${b.waist} cm`].filter(Boolean).join(', ')}</strong><button class="link" data-do="weigh" data-d="${b.d}" aria-label="Edit entry for ${b.d}">Edit</button></li>`).join('')}</ul>` : '<div class="empty"><h3>No entries yet</h3><p>Once a week, at the same time of day.</p></div>'}</section>`;
 }
 bodyLog.mount = () => { for (const [k, , u] of KINDS) if (series(k).length) mount(`b-${k}`, series(k), { unit: u, zero: false }); };
 
-const STEPS = { pushup: ['Full reps, chest near the floor. Stop when your form goes.', ''], pullup: ['From a dead hang, chin over the bar. Leave it empty if you can’t do one yet.', ''], squat: ['Hips to knee height. Count your reps until the beep.', 'Start 60 seconds'], plank: ['Straight line from head to heels. Stop the clock when your hips drop.', 'Start the clock'] };
+const STEPS = { pushup: ['Chest near the floor. Stop when your form goes.', ''], pullup: ['From a dead hang, chin over the bar.', ''], squat: ['Hips to knee height.', 'Start timer'], plank: ['Stop when your hips drop.', 'Start timer'] };
 let run = null;
 export const stopTest = () => { if (run) clearInterval(run.id); run = null; };
 export function test() {
   const list = N.TESTS.filter(t => t[0] !== 'pullup' || cfg().bar), old = id => N.testHistory(id, st().sessions).at(-1);
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Fitness test</h1><p style="margin-top:10px;max-width:60ch">Warm up first, then rest two or three minutes between checks. Skip any you like. The results don’t change your workout targets.</p></section><form id="ft">${list.map(([id, t, u]) => `<div class="trial"><div>${figure(id)}</div><div><h2>${t}</h2><p class="soft">${STEPS[id][0]}${old(id) ? ` Last time: ${old(id).v}.` : ''}</p><div class="row"><label class="f">${u === 'reps' ? 'Reps' : 'Seconds'}<input type="number" inputmode="numeric" min="0" max="9999" name="${id}"></label>${STEPS[id][1] ? `<button type="button" class="btn" data-do="clock" data-id="${id}">${STEPS[id][1]}</button>` : ''}</div></div></div>`).join('')}
+  main.innerHTML = `<div class="wrap"><section class="sec">${back('progress-strength', 'Progress')}<h1>Fitness test</h1><p style="margin-top:10px;max-width:60ch">Warm up first. Rest two to three minutes between checks.</p></section><form id="ft">${list.map(([id, t, u]) => `<div class="trial"><div>${figure(id)}</div><div><h2>${t}</h2><p class="soft">${STEPS[id][0]}${old(id) ? ` Last: ${old(id).v}.` : ''}</p><div class="row"><label class="f">${u === 'reps' ? 'Reps' : 'Seconds'}<input type="number" inputmode="numeric" min="0" max="9999" name="${id}"></label>${STEPS[id][1] ? `<button type="button" class="btn" data-do="clock" data-id="${id}">${STEPS[id][1]}</button>` : ''}</div></div></div>`).join('')}
     <p class="err" role="alert" style="color:var(--bad)" hidden>Fill in at least one result.</p><section class="sec"><button class="btn solid">Save results</button></section></form></div>`;
   $('#ft').onsubmit = e => {
     e.preventDefault(); const f = new FormData(e.target), ex = list.map(([id]) => ({ id, sets: [Math.round(+f.get(id))], ...(id === 'squat' && { by: 'rep' }) })).filter(x => x.sets[0] > 0);

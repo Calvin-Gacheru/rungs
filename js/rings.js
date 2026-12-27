@@ -36,7 +36,7 @@ function dress(li, h, k, tr) {
 }
 function head() {
   const s = H.summary(st().habits, now(), trained());
-  $('#hsum').textContent = !st().habits.length ? 'One day at a time' : !s.of ? 'Nothing left for this week' : s.open.length ? `${s.done.length} of ${s.of} done today` : 'All done today';
+  $('#hsum').textContent = !st().habits.length ? '' : !s.of ? 'Done for this week' : s.open.length ? `${s.done.length} of ${s.of} done today` : 'All done today';
 }
 export function habits() {
   const l = st().habits; shownDay = now();
@@ -44,16 +44,15 @@ export function habits() {
   main.innerHTML = `<section class="court rings ${Math.ceil(l.length / 2) + Math.ceil(st().breaks.length / 2) > 3 ? 'small' : ''}"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
     ${st().breaks.length && l.length ? '<h2 class="part">Building</h2>' : ''}<ul class="todo">${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
       <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
-    ${l.length ? '<p class="tipline">Tap a ring to tick it, or a name to change it.</p>' : ''}${section()}</div></section>`;
+    ${section()}</div></section>`;
   dressAll(); milestone();
 }
 function first() {
-  main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:28px"><h1>Habits</h1><p style="margin-top:10px;max-width:46ch">Pick a few to start with. Each gets a ring that fills when you tap it.</p></div></section>
+  main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:28px"><h1>Habits</h1><p style="margin-top:10px;max-width:46ch">Choose a few to start with.</p></div></section>
   <form class="wrap" id="hstart"><section class="sec"><fieldset><legend>Your first habits</legend><div class="chips">${chips('h', H.IDEAS.map((x, i) => [i, x[0]]), [0, 1, 2, 3, 4, 5], 'checkbox')}</div></fieldset>
-    <p class="soft small" style="margin:14px 0 20px;max-width:60ch">Finishing a workout in Rungs ticks Workout for you. You can change any habit later, or add your own.</p>
-    <div class="row"><button class="btn solid" style="min-height:56px;font-size:18px">Start tracking</button><button type="button" class="btn" style="min-height:56px" data-do="hadd">Write my own</button></div><button type="button" class="link" style="margin-top:14px" data-do="badd">Or break a bad habit</button></section></form>`;
+    <div class="row" style="margin-top:22px"><button class="btn solid" style="min-height:56px;font-size:18px">Start tracking</button><button type="button" class="btn" style="min-height:56px" data-do="hadd">Write my own</button></div><button type="button" class="link" style="margin-top:14px" data-do="badd">Break a habit instead</button></section></form>`;
   $('#hstart').onsubmit = e => {
-    e.preventDefault(); const t = Date.now(), pick = new FormData(e.target).getAll('h'); if (!pick.length) return toast('Tick at least one habit, or write your own.');
+    e.preventDefault(); const t = Date.now(), pick = new FormData(e.target).getAll('h'); if (!pick.length) return toast('Choose at least one habit.');
     st().habits = pick.map((i, n) => { const h = H.make(H.IDEAS[i], t + n); if (h.auto) h.per = cfg().goal; return h; }); save(); app.render();
   };
 }
@@ -65,19 +64,19 @@ function put(h, k, n) {
 function detail(id) {
   const h = find(id); if (!h) return; const tr = trained(), k = now(), s = H.stats(h, k, tr), n = H.count(h, k, tr), M = new Date(); M.setDate(1); M.setMonth(M.getMonth() + month);
   const y = M.getFullYear(), m = M.getMonth(), lead = (new Date(y, m, 1).getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate();
-  sheet(h.name, `<p class="soft">${h.goal > 1 ? `${h.goal} times a day, ` : ''}${h.per === 7 ? (h.goal > 1 ? 'every day' : 'Every day') : `${plural(h.per, 'day')} a week`}${h.auto ? '. Workouts you save in Rungs tick it for you' : ''}${h.rem ? `. Reminder at ${clock(h.rem)}` : ''}.</p>
+  sheet(h.name, `<p class="soft">${h.goal > 1 ? `${h.goal} times a day, ` : ''}${h.per === 7 ? (h.goal > 1 ? 'every day' : 'Every day') : `${plural(h.per, 'day')} a week`}${h.auto ? '. Ticked by your workouts' : ''}${h.rem ? `. Reminder at ${clock(h.rem)}` : ''}.</p>
     <dl class="tiles three"><div><dt>In a row</dt><dd>${s.streak}</dd><dd class="soft small">${s.unit}${s.streak === 1 ? '' : 's'}</dd></div><div><dt>Best run</dt><dd>${s.best}</dd><dd class="soft small">${s.unit}${s.best === 1 ? '' : 's'}</dd></div><div><dt>Done</dt><dd>${s.total}</dd><dd class="soft small">${s.total === 1 ? 'day' : 'days'} in all</dd></div></dl>
     ${h.goal > 1 ? `<div class="set" style="border:0"><h3>Today</h3><div class="stepper"><button class="icon" id="hless" aria-label="One less" ${n ? '' : 'disabled'}>${icon('minus')}</button><span aria-live="polite">${n} of ${h.goal}</span><button class="icon" id="hmore" aria-label="One more" ${n < 99 ? '' : 'disabled'}>${icon('plus')}</button></div></div>` : ''}
     <div class="head" style="margin-top:14px"><h3>${M.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3><div class="stepper"><button class="icon" id="hprev" aria-label="Month before">${icon('left')}</button><button class="icon" id="hnext" aria-label="Month after" ${month >= 0 ? 'disabled' : ''}>${icon('right')}</button></div></div>
     <div class="month"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${'<i></i>'.repeat(lead)}${Array.from({ length: len }, (_, i) => { const d = new Date(y, m, i + 1), x = dayKey(d), c = H.count(h, x, tr), on = c >= h.goal, locked = h.auto && tr.has(x);
       return `<button data-day="${x}" class="${on ? 'on' : c ? 'part' : ''} ${x === k ? 'today' : ''}" ${x > k ? 'disabled' : ''} aria-pressed="${on}" aria-label="${niceDay(d)}: ${on ? 'done' : c ? `${c} of ${h.goal}` : 'not done'}${locked ? ', from your workout' : ''}">${i + 1}</button>`; }).join('')}</div>
-    <p class="soft small" style="margin-top:10px">Forgot to tick a day? Tap it.</p>
-    <div class="row" style="margin-top:16px"><button class="btn" id="hedit">Change habit</button><button class="btn bad" id="hdel">Delete</button></div>${canBreak(h) ? `<button class="link" data-do="bchange" data-id="${h.id}">Count days free instead of ticking</button>` : ''}`);
+    <p class="soft small" style="margin-top:10px">Tap a day to change it.</p>
+    <div class="row" style="margin-top:16px"><button class="btn" id="hedit">Edit</button><button class="btn bad" id="hdel">Delete</button></div>${canBreak(h) ? `<button class="link" data-do="bchange" data-id="${h.id}">Track as days free</button>` : ''}`);
   const again = focus => { app.render(false); detail(id); if (focus) $(focus, dlg)?.focus(); };
   const go = d => { month = Math.min(0, month + d); detail(id); $(d < 0 ? '#hprev' : month ? '#hnext' : '#hprev').focus(); };
   $('#hprev').onclick = () => go(-1); $('#hnext').onclick = () => go(1);
   if (h.goal > 1) { $('#hless').onclick = () => { put(h, k, n - 1); again(n > 1 ? '#hless' : '#hmore'); }; $('#hmore').onclick = () => { put(h, k, n + 1); again('#hmore'); }; }
-  $('.month', dlg).onclick = e => { const x = e.target.closest('[data-day]')?.dataset.day; if (!x) return; if (h.auto && tr.has(x)) return toast('A saved workout ticks this day.'); put(h, x, H.isDone(h, x, tr) ? 0 : h.goal); again(`[data-day="${x}"]`); };
+  $('.month', dlg).onclick = e => { const x = e.target.closest('[data-day]')?.dataset.day; if (!x) return; if (h.auto && tr.has(x)) return toast('Ticked by a saved workout'); put(h, x, H.isDone(h, x, tr) ? 0 : h.goal); again(`[data-day="${x}"]`); };
   $('#hedit').onclick = () => form(h);
   $('#hdel').onclick = () => {
     const at = st().habits.indexOf(h); st().habits = st().habits.filter(x => x !== h); st().habitsGone = [...st().habitsGone, h.id]; save(); dlg.close(); app.render();
@@ -85,28 +84,28 @@ function detail(id) {
   };
 }
 function form(old) {
-  if (!old && st().habits.length >= H.MAX) return toast(`${H.MAX} habits is the most Rungs can hold. Delete one first.`);
+  if (!old && st().habits.length >= H.MAX) return toast(`You can track up to ${H.MAX} habits.`);
   const h = old || { name: '', icon: 'check', goal: 1, per: 7 };
-  sheet(old ? 'Change habit' : 'Add a habit', `<form id="hf" style="margin-top:12px"><label class="f">Name<input type="text" name="name" maxlength="40" required autocomplete="off" value="${esc(h.name)}"></label>
-    <fieldset><legend>Picture</legend><div class="chips pics">${H.ICONS.map(k => `<label><input type="radio" name="icon" value="${k}" aria-label="${WORDS[k]}" ${k === h.icon ? 'checked' : ''}><span>${art(k)}</span></label>`).join('')}</div></fieldset>
+  sheet(old ? 'Edit habit' : 'New habit', `<form id="hf" style="margin-top:12px"><label class="f">Name<input type="text" name="name" maxlength="40" required autocomplete="off" value="${esc(h.name)}"></label>
+    <fieldset><legend>Icon</legend><div class="chips pics">${H.ICONS.map(k => `<label><input type="radio" name="icon" value="${k}" aria-label="${WORDS[k]}" ${k === h.icon ? 'checked' : ''}><span>${art(k)}</span></label>`).join('')}</div></fieldset>
     <div class="row two-in"><label class="f">Times a day<select name="goal">${options(Array.from({ length: 20 }, (_, i) => [i + 1, i ? `${i + 1} times` : 'Once']), h.goal)}</select></label>
-    <label class="f">How often<select name="per">${options([[7, 'Every day'], ...[6, 5, 4, 3, 2, 1].map(n => [n, `${plural(n, 'day')} a week`])], h.per)}</select></label></div>
-    <label class="f">Remind me at<select name="rem">${options(TIMES, h.rem || '')}</select></label>
-    <label class="check"><input type="checkbox" name="auto" ${h.auto ? 'checked' : ''}> Tick it when I finish a workout</label><div class="row"><button class="btn solid">${old ? 'Save' : 'Add habit'}</button></div></form>`);
+    <label class="f">Frequency<select name="per">${options([[7, 'Every day'], ...[6, 5, 4, 3, 2, 1].map(n => [n, `${plural(n, 'day')} a week`])], h.per)}</select></label></div>
+    <label class="f">Reminder<select name="rem">${options(TIMES, h.rem || '')}</select></label>
+    <label class="check"><input type="checkbox" name="auto" ${h.auto ? 'checked' : ''}> Tick when I finish a workout</label><div class="row"><button class="btn solid">${old ? 'Save' : 'Add habit'}</button></div></form>`);
   $('#hf').onsubmit = e => {
     e.preventDefault(); const f = e.target, name = f.elements.name.value.trim(); if (!name) return f.elements.name.focus();
     const x = { ...H.retarget(old || { id: Date.now(), goal: 1, log: {}, at: {} }, +f.elements.goal.value, now()), name, icon: f.elements.icon.value, per: +f.elements.per.value }; if (f.elements.auto.checked) x.auto = 'workout'; else delete x.auto;
     const rem = f.elements.rem.value; if (rem) x.rem = rem; else delete x.rem;
     st().habits = old ? st().habits.map(o => (o.id === old.id ? x : o)) : [...st().habits, x]; save(); dlg.close(); app.render(false);
     const said = old ? 'Habit saved' : `${name} added`; toast(said);
-    if (rem && rem !== old?.rem) phone.current().catch(() => null).then(on => { if (!on) toast(`${said}. Reminders are off on this phone`, 'Turn on', () => act.bell()); });
+    if (rem && rem !== old?.rem) phone.current().catch(() => null).then(on => { if (!on) toast(`${said}. Reminders are off`, 'Turn on', () => act.bell()); });
   };
 }
 Object.assign(act, {
   hadd: () => form(), hopen: b => { month = 0; detail(b.dataset.id); },
   htick: b => {
     const h = find(b.dataset.id), k = now(), tr = trained(); if (!h) return; if (k !== shownDay) return app.render(false); // midnight passed: show the new day first
-    if (h.auto && tr.has(k)) return toast('Today’s workout ticked this for you.');
+    if (h.auto && tr.has(k)) return toast('Ticked by today’s workout');
     const n = H.count(h, k, tr), full = n >= h.goal, undo = put(h, k, full ? 0 : n + 1);
     if (cfg().vibrate) navigator.vibrate?.(15);
     dress(b.closest('li'), h, k, tr); head();

@@ -18,16 +18,16 @@ async function shrink(file) {
   try { await im.decode(); const k = Math.min(1, 1440 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return (await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86))).arrayBuffer(); } finally { URL.revokeObjectURL(src); }
 }
 export async function photos() {
-  const page = $('#page'); page.innerHTML = '<section class="sec"><p class="soft">Opening your photos…</p></section>';
-  try { list = await all(); } catch { page.innerHTML = '<section class="sec"><div class="empty"><h3>Photos can’t be saved here</h3><p>This browser is blocking storage, often because it’s a private window.</p></div></section>'; return; }
+  const page = $('#page'); page.innerHTML = '<section class="sec"><p class="soft">Loading…</p></section>';
+  try { list = await all(); } catch { page.innerHTML = '<section class="sec"><div class="empty"><h3>Photos can’t be saved here</h3><p>This browser is blocking storage. Try outside a private window.</p></div></section>'; return; }
   if (!page.isConnected) return; clear(); note(); const n = list.length;
   if (!pair || pair.some(id => !list.some(p => p.id === id)) || pair[2] !== n) pair = [list[0]?.id, list.at(-1)?.id, n];
   const pick = (k, v) => `<select id="ph-${k}" aria-label="${k ? 'After' : 'Before'}">${options(list.map(p => [p.id, niceDay(new Date(`${p.d}T12:00`))]), v)}</select>`, at = id => list.find(p => p.id === id);
-  page.innerHTML = `<section class="sec"><div class="head"><h2>Progress photos</h2><button class="btn ${n ? '' : 'solid'}" data-do="phadd">${n ? 'Add photo' : 'Add your first photo'}</button></div><input type="file" id="ph-file" accept="image/*" hidden>
-    ${n < 2 ? `<div class="empty">${n ? '<h3>Your starting point is saved</h3><p>Add another in about a month and they’ll appear here side by side.</p>' : '<h3>See the change you can’t feel</h3><p>Take one a month: same spot, same light, same time of day.</p>'}</div>`
+  page.innerHTML = `<section class="sec"><div class="head"><h2>Progress photos</h2><button class="btn ${n ? '' : 'solid'}" data-do="phadd">Add photo</button></div><input type="file" id="ph-file" accept="image/*" hidden>
+    ${n < 2 ? `<div class="empty">${n ? '<h3>Starting point saved</h3><p>Add another in a month to compare.</p>' : '<h3>No photos yet</h3><p>Once a month, in the same spot and light.</p>'}</div>`
     : `<div class="compare" id="cmp"><img src="${url(at(pair[1]))}" alt="After, ${niceDay(new Date(`${at(pair[1]).d}T12:00`))}"><img class="b" src="${url(at(pair[0]))}" alt="Before, ${niceDay(new Date(`${at(pair[0]).d}T12:00`))}"><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between before and after"></div>
       <div class="row between" style="margin-top:10px">${pick(0, pair[0])}${pick(1, pair[1])}</div>`}
-    <p class="soft small" style="margin-top:14px;max-width:60ch">${icon('lock', 'inl')} Only on this phone. They’re not in your account or your backup, so save the ones you want to keep.</p></section>
+    <p class="soft small" style="margin-top:14px;max-width:60ch">${icon('lock', 'inl')} Only on this phone, not in your account or backup</p></section>
   ${n ? `<section class="sec" style="padding-top:0"><h2>All photos</h2><ul class="shots">${[...list].reverse().map(p => `<li><button data-do="phopen" data-id="${p.id}" aria-label="Photo from ${niceDay(new Date(`${p.d}T12:00`))}"><img src="${url(p)}" alt="" loading="lazy"></button><span>${niceDay(new Date(`${p.d}T12:00`))}</span></li>`).join('')}</ul><button class="link" style="color:var(--bad);margin-top:12px" data-do="phwipe">Delete all photos</button></section>` : ''}`;
   $('#ph-file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;

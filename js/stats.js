@@ -82,12 +82,12 @@ const inRow = n => ss => { let last = null, run = 0; for (const x of ss) { const
 const rungs = n => ss => { const top = {}; let c = 0; for (const x of ss) for (const e of x.ex) { const g = BY_ID[e.id].group, i = fullLadder(g).findIndex(y => y.id === e.id); if (i < 0 || e.by) continue; if (g in top && i > top[g] && ++c >= n) return x.start; top[g] = Math.max(top[g] ?? 0, i); } return null; };
 const walks = n => ss => ss.filter(x => x.mode === 'walk')[n - 1]?.start ?? null;
 export const BADGES = [
-  ['first', 'On the board', 'Finish your first workout', nth(1)], ['w10', 'Ten down', '10 workouts', nth(10)], ['w25', 'Quarter century', '25 workouts', nth(25)], ['w50', 'Fifty up', '50 workouts', nth(50)], ['w100', 'Three figures', '100 workouts', nth(100)], ['w200', 'Part of the furniture', '200 workouts', nth(200)],
+  ['first', 'On the board', 'Finish your first workout', nth(1)], ['w10', 'Ten down', '10 workouts', nth(10)], ['w25', 'Quarter century', '25 workouts', nth(25)], ['w50', 'Fifty up', '50 workouts', nth(50)], ['w100', 'Three figures', '100 workouts', nth(100)], ['w200', 'Two hundred up', '200 workouts', nth(200)],
   ['wk4', 'Month one', 'Train in 4 different weeks', weeks(4)], ['wk12', 'A full season', 'Train in 12 different weeks', weeks(12)], ['wk26', 'Half a year', 'Train in 26 different weeks', weeks(26)], ['wk52', 'All year round', 'Train in 52 different weeks', weeks(52)],
   ['row4', 'Four in a row', 'Train 4 weeks running', inRow(4)], ['row8', 'Eight in a row', 'Train 8 weeks running', inRow(8)], ['row16', 'Sixteen in a row', 'Train 16 weeks running', inRow(16)],
   ['r1k', 'First thousand', '1,000 reps in total', running(repsOf, 1000)], ['r10k', 'Ten thousand', '10,000 reps in total', running(repsOf, 10000)], ['h10', 'Ten hours in', '10 hours of training', running(minutes, 600)], ['h50', 'Fifty hours in', '50 hours of training', running(minutes, 3000)],
-  ['up1', 'Next rung', 'Train a higher rung for the first time', rungs(1)], ['up5', 'Climber', 'Climb 5 rungs', rungs(5)], ['up10', 'Head for heights', 'Climb 10 rungs', rungs(10)],
-  ['pull', 'Over the bar', 'One full pull-up', did('pullup')], ['push30', 'Thirty straight', '30 push-ups in one set', did('pushup', 30)], ['pistol', 'On one leg', 'One pistol squat on each leg', did('pistol-squat')], ['plank2', 'Two-minute plank', 'Hold a plank for 120 seconds', did('plank', 120)], ['walk10', 'Out of the house', '10 brisk walks', walks(10)],
+  ['up1', 'Next rung', 'Train a higher rung for the first time', rungs(1)], ['up5', 'Climber', 'Climb 5 rungs', rungs(5)], ['up10', 'High climber', 'Climb 10 rungs', rungs(10)],
+  ['pull', 'Over the bar', 'One full pull-up', did('pullup')], ['push30', 'Thirty straight', '30 push-ups in one set', did('pushup', 30)], ['pistol', 'On one leg', 'One pistol squat on each leg', did('pistol-squat')], ['plank2', 'Two-minute plank', 'Hold a plank for 120 seconds', did('plank', 120)], ['walk10', 'Good company', '10 brisk walks', walks(10)],
 ];
 export const earned = sessions => BADGES.map(([id, name, how, f]) => ({ id, name, how, t: f(sessions) }));
 
