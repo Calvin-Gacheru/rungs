@@ -33,7 +33,7 @@ export function review(top) {
 Object.assign(act, {
   wkback: () => { back++; app.render(false); }, wknext: () => { back = Math.max(0, back - 1); app.render(false); },
   share: async () => {
-    const text = R.text(R.build(st().sessions, st().levels, Date.now()));
+    const text = R.text(R.build(st().sessions, st().levels, Date.now(), st().habits));
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Review copied. Paste it anywhere.'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t send the review from this browser.'); }
   },
 });

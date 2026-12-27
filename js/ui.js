@@ -13,6 +13,7 @@ const I = {
   today: '<path d="M4 12h2M18 12h2M7 7v10M17 7v10M7 12h10"/>', moves: '<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>',
   workouts: '<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',
   progress: '<path d="M4 19h16M6 15l4-5 3 3 5-7"/>', settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  habits: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   swap: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', check: '<path d="M5 12l5 5 9-10"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
   star: '<path d="M12 4l2.4 5.2 5.6.7-4.1 3.9 1.1 5.600L12 16.6 7 19.400l1.1-5.600L4 9.900l5.6-.7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5l11 7-11 7z"/>',
