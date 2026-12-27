@@ -74,7 +74,7 @@ function history(ss) {
 /* ---------- messages ---------- */
 export function notices() {
   const ss = st().sessions, due = N.testIn(ss, Date.now()), out = [];
-  if (N.backupDue(st())) out.push(`<div class="note"><p><strong>Time to back up.</strong> Your ${plural(ss.length, 'workout')} live only in this browser.</p><div class="row"><button class="btn" data-do="export">Download backup</button><button class="link" data-do="nobackup">Not now</button></div></div>`);
+  if (N.backupDue(st())) out.push(`<div class="note"><p><strong>Time to back up.</strong> Your ${plural(ss.length, 'workout')} aren’t in a backup file yet.</p><div class="row"><button class="btn" data-do="export">Download backup</button><button class="link" data-do="nobackup">Not now</button></div></div>`);
   if (due !== null && due <= 0) out.push('<div class="note"><p><strong>Your fitness test is due.</strong> Ten minutes, best done fresh.</p><a class="btn" style="text-decoration:none" href="#test">Take the test</a></div>');
   return out.length ? `<section class="sec" style="padding-bottom:0">${out.join('')}</section>` : '';
 }

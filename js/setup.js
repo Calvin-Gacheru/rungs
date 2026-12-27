@@ -22,8 +22,10 @@ export function setup() {
     <p class="note">${SAFETY}</p>
     <div><p class="err" role="alert" style="color:var(--bad);margin-bottom:10px" hidden>Pick at least one training day.</p><button class="btn solid" style="min-height:56px;font-size:18px">See my program</button>${first ? '' : ' <button type="button" class="btn" style="min-height:56px" data-do="nosetup">Keep what I have</button>'}</div>
   </section></form>`;
+  // Data arriving from the account replaces these questions, unless someone has started answering them.
+  $('#place').oninput = e => { e.currentTarget.dataset.touched = ''; };
   $('#place').onsubmit = e => {
-    e.preventDefault(); const f = new FormData(e.target), n = k => (f.get(k) === '' ? undefined : +f.get(k)), days = f.getAll('d').map(Number), kit = f.getAll('kit'); if (!days.length) { $('#place .err').hidden = false; $('#place input[name=d]').focus(); return; }
+    e.preventDefault(); const s = cfg(); const f = new FormData(e.target), n = k => (f.get(k) === '' ? undefined : +f.get(k)), days = f.getAll('d').map(Number), kit = f.getAll('kit'); if (!days.length) { $('#place .err').hidden = false; $('#place input[name=d]').focus(); return; }
     const a = { aim: f.get('aim'), exp: f.get('exp'), bar: kit.includes('bar'), push: n('push'), pull: n('pull'), squat: n('squat'), plank: n('plank') };
     Object.assign(s, { bar: a.bar, kit: kit.filter(k => k !== 'bar'), days, goal: days.length, minutes: +f.get('minutes'), level: { new: 0, some: 1, regular: 2 }[a.exp] });
     st().levels = place(a, st().levels, first); st().setup = true; st().noted = true; app.changed(); save(); result(a);

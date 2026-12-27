@@ -1,4 +1,4 @@
-// Optional account: keeps this device in step with Supabase and controls the evening email.
+// The owner's account: keeps this device in step with Supabase and controls the evening email.
 // Self-contained. It adds its own section to Settings and listens for saves, so app.js doesn't know it exists.
 import * as S from './store.js';
 import { clean } from './logic.js';
@@ -17,7 +17,7 @@ let sb = null, user = null, prefs = null, status = '', busy = false, again = fal
 
 /* ---------- connection ---------- */
 let loading;
-function client() {
+export function client() {
   return loading ??= new Promise((ok, no) => {
     const el = document.createElement('script'); el.src = 'vendor/supabase-2.120.0.js'; el.onload = ok; el.onerror = () => { loading = null; el.remove(); no(new Error('offline')); }; document.head.append(el);
   }).then(() => {
@@ -72,7 +72,7 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Show data that arrived from the account, but never interrupt a workout, a dialog or typing.
 function refresh() {
   const el = document.activeElement;
-  if (!stale || location.hash === '#workout' || document.querySelector('dialog[open]') || recovering || location.hash === '#test' || document.querySelector('#place') || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName)) return;
+  if (!stale || location.hash === '#workout' || document.querySelector('dialog[open]') || recovering || location.hash === '#test' || document.querySelector('#place[data-touched]') || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName)) return;
   stale = false; location.reload();
 }
 addEventListener('rungs:saved', () => {
@@ -91,9 +91,9 @@ const field = (id, label, type, auto) => `<label class="f">${label}<input type="
 const hours = at => { const o = []; for (let m = 0; m < 1440; m += 30) { const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; o.push(`<option value="${v}" ${v === at ? 'selected' : ''}>${new Date(2026, 0, 1, m / 60 | 0, m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>`); } return o.join(''); };
 function view() {
   if (recovering && user) return `<h2>Choose a new password</h2><form id="ac-new" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('pw2', 'New password', 'password', 'new-password')}<button class="btn solid">Save password</button></form>`;
-  if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Optional. Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
+  if (!user) return `<h2>Account and evening email</h2><p style="max-width:60ch">Sign in to keep your phone and laptop in step, and to get your daily review by email each evening.</p>
     <form id="ac-in" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
-    <div class="row"><button class="btn solid">Sign in</button>${btn('up', 'Create account')}${btn('forgot', 'Forgot password', 'link')}</div></form>`;
+    <div class="row"><button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</div></form>`;
   return `<h2>Account and evening email</h2><p>Signed in as <b id="ac-who" style="overflow-wrap:anywhere"></b></p>
     <div class="set" style="margin-top:12px"><label for="ac-on"><h3>Evening review email</h3><span class="soft small">What you did today, your week so far, and next week’s goals on Sundays</span></label><input class="sw" type="checkbox" role="switch" id="ac-on" ${prefs?.on ? 'checked' : ''} ${prefs ? '' : 'disabled'}></div>
     <div class="set"><label for="ac-at"><h3>Send it at</h3></label><select id="ac-at" ${prefs ? '' : 'disabled'}>${hours(prefs?.at ?? '20:00')}</select></div>
@@ -112,8 +112,8 @@ function mount() {
   if (!old) (box.querySelector('.wrap') || box).append(el);
   setStatus(status); wire();
 }
-const plain = e => { const c = e?.code || '', m = e?.message || '';
-  if (c === 'invalid_credentials') return 'That email and password don’t match. If you just created the account, open the confirmation email first.';
+export const plain = e => { const c = e?.code || '', m = e?.message || '';
+  if (c === 'invalid_credentials') return 'That email and password don’t match.';
   if (c === 'email_not_confirmed') return 'Open the link in your confirmation email first, then sign in.';
   if (c === 'weak_password') return 'Use a longer password, with at least 8 characters.';
   if (c === 'email_address_not_authorized') return 'This app can only create an account for its owner’s Supabase email address.';
@@ -125,7 +125,6 @@ function wire() {
   const on = (id, ev, fn) => { const e = $('#ac-' + id); if (e) e['on' + ev] = fn; }, creds = () => ({ email: $('#ac-email').value.trim(), password: $('#ac-pw').value });
   const filled = () => { const { email, password } = creds(); if (!/^\S+@\S+$/.test(email)) { say('Enter your email address.'); return false; } if (password.length < 8) { say('Your password needs at least 8 characters.'); return false; } return true; };
   on('in', 'submit', e => { e.preventDefault(); if (filled()) run(e.submitter, async () => { const c = creds(); document.activeElement.blur(); ok(await sb.auth.signInWithPassword(c)); }); });
-  on('up', 'click', e => { if (filled()) run(e.currentTarget, async () => { ok(await sb.auth.signUp({ ...creds(), options: { emailRedirectTo: site } })); say('Check your email and open the confirmation link. Then come back here and sign in.'); }); });
   on('forgot', 'click', e => { const { email } = creds(); if (!/^\S+@\S+$/.test(email)) return say('Enter your email address first.'); run(e.currentTarget, async () => { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: site })); say('Check your email for a link to set a new password.'); }); });
   on('new', 'submit', e => { e.preventDefault(); const pw = $('#ac-pw2').value; if (pw.length < 8) return say('Your password needs at least 8 characters.'); run(e.submitter, async () => { ok(await sb.auth.updateUser({ password: pw })); recovering = false; document.activeElement.blur(); mount(); say('Password saved.'); }); });
   const setPrefs = () => run(null, async () => { const next = { on: $('#ac-on').checked, at: $('#ac-at').value }; const r = await sb.from('profiles').update({ review_on: next.on, review_at: next.at, tz: zone() }).eq('user_id', user.id).select('review_on'); if (r.error || !r.data.length) { mount(); $('#ac-on').checked = prefs.on; $('#ac-at').value = prefs.at; throw r.error || new Error('try again in a moment'); } prefs = next; $('#account').dataset.v = view(); say(next.on ? `You’ll get your review every evening at ${$('#ac-at').selectedOptions[0].text}.` : 'Evening email is off.'); });
@@ -137,7 +136,7 @@ function wire() {
     const r = await fetch(URL_ + '/functions/v1/evening-review', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: '{}' });
     say({ 200: `Sent to ${user.email}. Check spam if you don’t see it.`, 429: 'You just sent one. Wait a minute.', 503: 'Email isn’t set up yet: the Resend key is missing in Supabase.' }[r.status] || 'The email couldn’t be sent. Check that you signed up to Resend with this same address.');
   }));
-  on('out', 'click', e => run(e.currentTarget, async () => { await sync(); await sb.auth.signOut({ scope: 'local' }); mount(); say('Signed out. Your workouts are still on this device.'); }));
+  on('out', 'click', e => run(e.currentTarget, async () => { await sync(); await sb.auth.signOut({ scope: 'local' }); mount(); say(''); }));
 }
 const box = $('#main');
 if (box) new MutationObserver(() => { if (!$('#account')) mount(); }).observe(box, { childList: true });
