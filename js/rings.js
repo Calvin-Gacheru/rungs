@@ -40,10 +40,10 @@ function head() {
 export function habits() {
   const l = st().habits; shownDay = now();
   if (!l.length && !st().breaks.length) return first();
-  main.innerHTML = `<section class="court rings"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
+  main.innerHTML = `<section class="court rings ${Math.ceil(l.length / 2) + Math.ceil(st().breaks.length / 2) > 3 ? 'small' : ''}"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
     ${st().breaks.length && l.length ? '<h2 class="part">Building</h2>' : ''}<ul class="todo">${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
       <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
-    ${l.length ? '<p class="tipline">Tap a ring to tick it. Tap a name to see its calendar or change it.</p>' : ''}${section()}</div></section>`;
+    ${l.length ? '<p class="tipline">Tap a ring to tick it, or a name to change it.</p>' : ''}${section()}</div></section>`;
   dressAll(); milestone();
 }
 function first() {

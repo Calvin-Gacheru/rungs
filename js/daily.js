@@ -13,7 +13,7 @@ export function weekGoals(wk, now) {
       const a = w[k], q = g?.[k], u = R.unitOf(q), pct = u ? Math.min(100, Math.round((a[u] / q[u]) * 100)) : 0, d = a.reps - prev[k].reps, did = !old && R.amount(today[k]);
       return `<li><div class="head"><h3>${n}</h3><b class="num">${R.amount(a) || 'None yet'}</b></div>${u ? `<div class="meter" role="img" aria-label="${pct}% of goal"><i style="width:${pct}%"></i></div>` : ''}${u || did ? `<p class="soft small">${[did && `Today: ${did}`, u && `${a[u] >= q[u] ? 'Goal reached' : 'Goal'}: ${R.amount({ [u]: q[u] })}${q.moved ? ', lower because you moved up a rung' : ''}`, old && prev[k].reps && d && `${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'} ${Math.abs(d) === 1 ? 'rep' : 'reps'} than the week before`].filter(Boolean).join('. ')}</p>` : ''}</li>`; }).join('')}</ul>
     ${g ? '' : '<p class="soft">Your first week sets the starting point. Goals begin the week after.</p>'}
-    ${next ? `<h3 style="margin-top:20px">Next week’s goals</h3><ul class="log" style="margin-top:4px"><li><ul>${entries.filter(([k]) => R.amount(next[k])).map(([k, n]) => `<li><span>${n}</span><b>${R.amount(next[k])}</b></li>`).join('')}</ul></li></ul>` : ''}
+    ${next ? `<details class="more-opts" style="margin-top:10px"><summary>Next week’s goals</summary><ul class="log" style="margin-top:4px"><li><ul>${entries.filter(([k]) => R.amount(next[k])).map(([k, n]) => `<li><span>${n}</span><b>${R.amount(next[k])}</b></li>`).join('')}</ul></li></ul></details>` : ''}
     ${old ? '' : '<button class="btn" style="margin-top:14px" data-do="share">Send today’s review</button>'}`;
 }
 act.share = async () => {
