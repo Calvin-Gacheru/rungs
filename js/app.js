@@ -50,7 +50,7 @@ function render(top = true) {
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) { move(h.slice(5)); sec = 'today'; }
   else if (h === 'workout') player();
   else if (h === 'review') { progress('', top); sec = 'progress'; }
-  else if (h === 'session' && st().setup && session()) sec = 'today';
+  else if (sec === 'session' && st().setup) { session(h.slice(8)); sec = 'today'; }
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9), top);
   else if (h === 'habits') habits();

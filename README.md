@@ -5,9 +5,11 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **116 exercises** in ladders from easy to hard, each with a looping clip that shows the working muscles in red, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
 - **Nothing to choose.** The coach picks every workout: a 10-minute one each morning, and a 40-minute one Monday to Saturday. Every part of the body comes up at least three times a week, and abs five.
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
+- **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
+- **View and edit.** Look through every workout, and swap or remove any exercise that doesn't suit. The choice holds until it is put back.
 - **Numbers that climb.** Push-ups, squats and pull-ups each have a big day that grows about 5% a week towards 500 in one workout. Other exercises move up a rung once every set reaches the top of its range.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
-- **This week, against its goals:** push-ups, pull-ups, squats, abs and conditioning on the Progress page, and by email each evening.
+- **This week, against its goals:** push-ups, pull-ups, squats, abs and cardio on the Progress page, and by email each evening.
 - **Phone reminders:** a nudge on training days, one for open habits, and any habit at its own time, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.
 - **Celebrations and photos:** confetti and a shareable card for a new best or a day of closed rings, and monthly progress photos with a before-and-after slider. Photos stay on the phone.
 - **Habits:** a ring for each habit, filled with a tap. Once or several times a day, every day or a few days a week, with streaks and a calendar to fix past days. A saved workout ticks its own habit.
@@ -51,7 +53,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `logic.js` | Targets, level-ups, the workout generator, and checking saved data |
 | `timers.js`, `player.js`, `sound.js` | Timed modes, the workout player, voice and beeps |
 | `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
-| `setup.js`, `today.js` | First-run questions and the Today screen |
+| `setup.js`, `today.js`, `edit.js` | First-run questions, the Today screen, and viewing and editing the plan |
 | `review.js`, `daily.js` | The daily review as text and email, and the week's goals on Progress |
 | `remind.js`, `phone.js` | What a reminder says, and switching reminders on for a phone |
 | `party.js`, `photos.js` | Confetti and the share card, and progress photos |
@@ -66,7 +68,7 @@ Files with rules in them (`logic`, `habits`, `coach`, `plan`, `stats`, `timers`,
 
 **Add a workout.** Add an entry to `WORKOUTS` in `workouts.js`. The tests check that its length is within 15% of its label and that it only uses the kit it lists.
 
-**Change the week.** Edit `WEEK` in `coach.js`. Each word is an exercise ladder and its sets; `*push` is that day's big set and `!` marks a strength exercise. Then run the tests, which check that every body part still comes up often enough.
+**Change the week.** Edit `WEEK` in `coach.js`. Each word is an exercise ladder and its sets; `*push` is that day's big set `!` marks a strength exercise and `cardio` is the finish. Then run the tests, which check that every body part still comes up often enough.
 
 **Add a file.** List it in `FILES` in `sw.js` and raise the cache number there, or it won't work offline.
 

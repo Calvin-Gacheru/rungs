@@ -31,7 +31,7 @@ test('the email function’s bundled copy matches the app', async () => {
   const B = await import('../supabase/functions/evening-review/lib.js');
   const ss = [at(16, 9, [{ id: 'pushup', sets: [10, 10] }, { id: 'split-squat', sets: [8] }]), at(27, 9, [{ id: 'plank', sets: [40] }])], now = new Date(2026, 11, 27, 20).getTime();
   assert.equal(B.html(B.build(ss, levels, now), 'x'), R.html(R.build(ss, levels, now), 'x'));
-  const me = { settings: { bar: true, kit: ['chair', 'table', 'wall'], rest: 45 }, coach: { push: 20, pull: 12, squat: 40 } }, a = R.build(ss, levels, now, [], me); assert.equal(B.html(B.build(ss, levels, now, [], me), 'x'), R.html(a, 'x')); assert.ok(a.areas.every((x, i) => i > 3 || x.goal) && a.next.length === 4);
+  const me = { settings: { bar: true, kit: ['chair', 'table', 'wall'], rest: 45 }, coach: { push: 20, pull: 12, squat: 40 } }, a = R.build(ss, levels, now, [], me); assert.equal(B.html(B.build(ss, levels, now, [], me), 'x'), R.html(a, 'x')); assert.ok(a.areas.every((x, i) => i > 3 || x.goal) && a.next.length === 5);
 });
 
 const day = (d, ex, o = {}) => { const start = new Date(2026, 11, d, 9).getTime(); return { id: d, start, end: start + (o.mins || 0) * 6e4, ex, ...o }; };
@@ -46,7 +46,7 @@ test('conditioning is in minutes, and timed push-ups are never counted as reps',
   t = sum(day(23, c, { focus: 'full', mode: 'circuit', mins: 20 })); assert.equal(t.cardio.mins, 1); assert.equal(t.push.timed, 80); // 80 seconds of burpees
   t = sum(day(24, [], { focus: 'walk', mode: 'walk', mins: 40 })); assert.equal(t.cardio.mins, 40);
   const g = L.goals([day(16, [], { mode: 'walk', mins: 40 })], new Date(2026, 11, 21).getTime(), levels); assert.equal(g.cardio.mins, 44);
-  const r = R.build([day(23, [], { focus: 'walk', mode: 'walk', mins: 40 })], levels, new Date(2026, 11, 23, 20).getTime()); assert.equal(R.subject(r), 'Today: conditioning 40 minutes');
+  const r = R.build([day(23, [], { focus: 'walk', mode: 'walk', mins: 40 })], levels, new Date(2026, 11, 23, 20).getTime()); assert.equal(R.subject(r), 'Today: cardio 40 minutes');
 });
 test('a stretching day reads as training, not as a day off', () => {
   const r = R.build([day(23, [{ id: EXERCISES.find(e => e.group === 'mobility').id, sets: [30], by: 'sec' }])], levels, new Date(2026, 11, 23, 20).getTime());

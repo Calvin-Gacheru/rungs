@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stamp, blank, merge } from '../js/sync.js';
+import { stamp, blank, merge, profile } from '../js/sync.js';
 import { clean } from '../js/logic.js';
 import { DEFAULTS } from '../js/store.js';
 
@@ -96,4 +96,11 @@ test('an account written by the old version doesn’t clear version 2 data', () 
 test('a workout in progress stays on its device in version 2 too', () => {
   const active = { stage: 'main', clock: { i: 2, end: 5 }, log: [1] }, d = v2device({ ...reload(V2), active }), r = go(d, [], { up: 99, data: { ...structuredClone(DEFAULTS), setup: true, active: { log: [] } } }, true);
   assert.deepEqual(r.state.active, active); assert.ok(!('active' in go(d, [], null, true).pushProfile.data));
+});
+
+test('swapped exercises follow the account, and so does putting them all back', () => {
+  const row = d => ({ up: d.m.pup, data: profile(d.s) }), a = device([w(1)], { swaps: { 'l-pullup': 'pullup' } }, 50), b = device([w(1)], {}, 10);
+  assert.ok(!('swaps' in profile({ ...b.s, swaps: null })));
+  const got = merge(b.s, b.m, [], row(a), true, check).state; assert.deepEqual(got.swaps, { 'l-pullup': 'pullup' });
+  a.s.swaps = {}; a.m.pup = 60; assert.deepEqual(merge(got, { ...b.m, pup: 50 }, [], row(a), true, check).state.swaps, {});
 });

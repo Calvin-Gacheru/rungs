@@ -8,7 +8,7 @@ const entries = Object.entries(L.AREAS);
 // `wk` is the Monday the week starts on, and `now` is a time in the current week.
 export function weekGoals(wk, now) {
   const ss = st().sessions, end = L.shiftWeek(wk, 1), old = wk !== L.weekStart(now), w = L.totals(ss, wk, end), prev = L.totals(ss, L.shiftWeek(wk, -1), wk), today = L.totals(ss, new Date(now).setHours(0, 0, 0, 0), now + 1);
-  const c = { sessions: ss, settings: cfg(), coach: st().coach }, led = !old || ss.some(x => x.start >= wk && x.start < end && C.ours(x.src));
+  const c = { sessions: ss, settings: cfg(), coach: st().coach, swaps: st().swaps }, led = !old || ss.some(x => x.start >= wk && x.start < end && C.ours(x.src));
   const g = led ? C.weekPlan(c, wk) : L.goals(ss, wk, null), next = !old && new Date(now).getDay() === 0 && Object.values(w).some(a => a.sets) ? C.weekPlan(c, end) : null, last = new Date(end); last.setDate(last.getDate() - 1);
   return `<p class="soft">${niceDay(wk)} to ${niceDay(last)}, ${plural(L.daysIn(ss, wk, end), 'day')} trained</p>
     <ul class="climb" style="margin-top:12px">${entries.filter(([k]) => R.amount(w[k]) || R.unitOf(g?.[k])).map(([k, n]) => {
