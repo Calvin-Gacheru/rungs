@@ -1,4 +1,4 @@
-// Today: the week strip, the program's workout, and a quick workout built from your rungs.
+// Today: the program's workout, the week behind the date, and a quick workout built from your rungs.
 import { EXERCISES, BY_ID } from './exercises.js';
 import * as L from './logic.js';
 import * as P from './plan.js';
@@ -7,8 +7,9 @@ import { start, dose } from './player.js';
 import { closestBest } from './plans.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, range, niceDay, icon, chips, sheet, options, toast, save, act, app } from './ui.js';
 
-let plan = null, pick = null, seed = 0;
+let plan = null, pick = null, seed = 0, week = false;
 export const forget = () => { plan = pick = null; };
+addEventListener('hashchange', () => { week = false; });
 export const todayKey = () => L.dayKey(Date.now());
 function makePlan() {
   const s = cfg(); pick ??= L.suggest(st().sessions, s);
@@ -19,14 +20,14 @@ const dayName = k => (k === P.addDays(todayKey(), 1) ? 'tomorrow' : P.daysBetwee
 
 function strip(o) {
   const t = todayKey(), first = P.monday(t), trained = new Set(st().sessions.map(x => L.dayKey(x.start)));
-  return `<div class="week" role="group" aria-label="This week">${P.DAYS.map((d, i) => {
+  return `<div class="week" id="week" role="group" aria-label="This week"${week ? '' : ' hidden'}>${P.DAYS.map((d, i) => {
     const k = P.addDays(first, i), l = o ? o.all.filter(x => x.date === k) : [], did = trained.has(k), main = l.find(x => !x.done) || l[0];
     const s = main ? (l.every(x => x.done) ? 'done' : main.state) : did ? 'done' : 'rest', words = { done: 'done', due: 'to do today', ahead: 'planned', missed: 'missed', skipped: 'skipped', before: 'before you started', rest: 'rest' }[s];
     return `<button class="${s} ${k === t ? 'now' : ''}" data-do="day" data-day="${k}" aria-label="${d}: ${main ? `${main.name}, ` : ''}${words}"><span>${d[0]}${d[1]}</span><i>${s === 'done' ? icon('check') : ''}</i></button>`; }).join('')}</div>`;
 }
 const link = (t, h) => `<a class="btn" href="#${h}">${t}</a>`;
-// The whole day on one phone screen: the week, today's workout and one button.
-const hero = (o, title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><p>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${strip(o)}
+// The whole day on one phone screen: today's workout and one button. Tapping the date shows the week.
+const hero = (o, title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${strip(o)}
   <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`, others = link('Other workouts', 'quick');
 const minsOf = w => (w.mode === 'sets' ? L.estimate({ items: w.items, rest: w.rest ?? cfg().rest }) : Math.round((w.spec.rounds * w.items.length * (w.spec.work + w.spec.rest) + (w.spec.rounds - 1) * w.spec.roundRest) / 60));
@@ -90,6 +91,7 @@ function markWalk(mins, key) {
   app.saved?.(s); app.changed(); save(); app.render(); toast(`${mins}-minute walk saved`, 'Undo', () => { st().sessions = st().sessions.filter(x => x !== s); if (key) before ? pr.done[key] = before : delete pr.done[key]; save(); app.render(); });
 }
 Object.assign(act, {
+  week: b => { week = !week; $('#week').hidden = !week; b.setAttribute('aria-expanded', week); },
   start: () => start({ name: `${L.FOCUS[plan.focus]}, ${cfg().minutes} min`, src: `g:${plan.focus}`, focus: plan.focus, items: plan.items, rest: plan.rest }),
   shuffle: () => { seed++; makePlan(); app.render(false); }, swap: b => swapItem(+b.dataset.i),
   pstart: b => { if (dlg.open) dlg.close(); start(slotWorkout(slotOf(b.dataset.key))); },

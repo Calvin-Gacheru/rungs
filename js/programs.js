@@ -52,7 +52,7 @@ export const PROGRAMS = [
     } },
   { id: 'core28', name: 'Core 28', weeks: 4, days: [0, 1, 2, 4, 5], drop: [4, 3, 2], fixed: true,
     about: 'Five short core sessions a week for four weeks, from 5 minutes up to 10, with two rest days.',
-    week(w) { return [0, 1, 2, 0, 1].map((k, i) => ({ ...circuit(['Front', 'Sides', 'Everything', 'Front again', 'Sides again'][i], CORE[k][1], [30, 30, 40, 40][w], [30, 20, 20, 20][w], w ? 2 : 1, 30), byLevel: CORE[k].map(items) })); } },
+    week(w) { return [0, 1, 2, 0, 1].map((k, i) => ({ ...circuit(['Front abs', 'Side abs', 'All-round abs', 'Front abs again', 'Side abs again'][i], CORE[k][1], [30, 30, 40, 40][w], [30, 20, 20, 20][w], w ? 2 : 1, 30), byLevel: CORE[k].map(items) })); } },
   { id: 'skills', name: 'Skills', weeks: 8, days: [0, 1, 3, 5], drop: [3],
     about: 'Practice toward the pistol squat, L-sit, handstand and one-arm push-up. Stop each set while it still looks good.',
     base: { push: 'archer-pushup', pull: 'pullup', row: 'table-row', legs: 'box-pistol', abs: 'hollow-hold' },
