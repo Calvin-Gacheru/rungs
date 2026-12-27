@@ -19,6 +19,7 @@ function load() {
 }
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
+  globalThis.dispatchEvent?.(new Event('rungs:saved')); // account.js syncs on this
 }
 export function replace(next) { state = next; save(); }
 export function reset() { state = fresh(); save(); }
