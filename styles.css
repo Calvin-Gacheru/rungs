@@ -202,7 +202,7 @@ body:has(.court.rings){background:var(--court)}
 /* pictures fit their colours: white in light mode, night blue in dark */
 :root{--pic:light-dark(#fff,#0b1330)}
 .fig{aspect-ratio:4/3;background:var(--pic)}
-.court .lines{inset:auto 0 0 auto;width:100%;height:58%}.court .lines *{stroke-opacity:.16}.court:not(:has(.hero)) .lines{display:none}@media(min-width:760px){.court .lines{width:55%;height:100%}}
+.court .lines{inset:auto 0 0 auto;width:100%;height:58%}.court .lines *{stroke-opacity:.16}.court:not(:has(.hero)) .lines{display:none}@media(min-width:760px){.court .lines{width:55%;height:72%}.day .date .icon,.gear{display:none}.wlist.picks{grid-template-columns:repeat(3,1fr);gap:0 28px}.wlist.picks li{border-top:0}}
 .hero{row-gap:18px}.stage .fig,.play .stage .fig.clip:not(.plain){width:min(100%,46dvh,440px)}
 
 /* Today: one screen */
@@ -220,7 +220,7 @@ body:has(.court.rings){background:var(--court)}
 .bar1{display:grid;grid-template-columns:1fr auto;gap:8px}.bar1 input{width:100%}.bar1 .btn{padding-inline:16px}#wmore:not([hidden]){margin-top:0}.find[hidden]{display:none}#mmore,#wmore .find{margin-top:10px}
 .why{font-size:14px;font-weight:700;color:var(--link)}.picks li:first-child{border-top:0}.even{display:grid;grid-template-columns:repeat(3,1fr)}.even span{padding-inline:4px}
 .more-opts>summary{min-height:56px;display:flex;align-items:center;font-weight:700;font-size:17px;cursor:pointer;border-top:2px solid var(--line);color:var(--link)}.subnav{overflow-x:auto;scrollbar-width:none}.subnav a{flex:none}
-.row>a.btn{color:inherit}
+.row>a.btn:not(.go,.solid){color:inherit;text-decoration:none}
 .finish>.solid{width:100%;font-size:18px}@media(min-width:760px){.finish>.solid{width:auto}}
 
 /* celebrations and photos */

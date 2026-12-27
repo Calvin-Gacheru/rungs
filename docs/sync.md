@@ -12,6 +12,7 @@ Rungs is private: `js/lock.js` shows a sign-in screen until the owner signs in. 
 | `js/review.js` | Builds the review as text and email |
 | `supabase/migrations/` | Tables, access rules and the 15-minute schedule |
 | `supabase/functions/evening-review/` | Sends the email through Resend |
+| `js/remind.js`, `supabase/functions/reminders/` | Decides what a phone reminder says, and sends it every five minutes to whoever is due. The signing keys are made by the function on first use and kept in `private.push_keys` |
 
 The rest of the app doesn't know sync exists. It touches shared files in two places only:
 
@@ -25,7 +26,7 @@ The rest of the app doesn't know sync exists. It touches shared files in two pla
 - New fields in the saved state sync by themselves, as long as `clean()` keeps them. The workout in progress (`active`) stays on its device.
 - On a device's first sign-in, routines, favourites and the body log are joined with the account's. Rungs, settings and goals come from the account. Habits are always combined, tick by tick, by `join()` in `js/habits.js`; deleted habits are remembered in `habitsGone` so they stay deleted. To join another list, add it to `JOIN` in `js/sync.js`.
 - If `js/logic.js` imports something new from `workouts.js`, `plan.js` or `stats.js`, add it to the stand-ins in `scripts/bundle-review.mjs`.
-- After changing exercises, `js/logic.js`, `js/habits.js` or `js/review.js`, run `node scripts/bundle-review.mjs` and redeploy the `evening-review` function. Until then, the email skips exercises it doesn't know.
+- After changing exercises, `js/logic.js`, `js/habits.js` or `js/review.js`, run `node scripts/bundle-review.mjs` and redeploy the `evening-review` function. After changing `js/remind.js` or `js/habits.js`, redeploy `reminders` too. Until then, the email skips exercises it doesn't know.
 
 ## Setup
 

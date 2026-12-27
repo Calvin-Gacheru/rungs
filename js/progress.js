@@ -22,6 +22,7 @@ export function progress(tab = '', top) {
     <div><dt>of ${plural(s.goal, 'day')} this week</dt><dd class="big">${L.daysIn(ss, L.weekStart(now), now + 1)}</dd></div><div><dt>weeks on goal in a row</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts in total</dt><dd class="big">${ss.length}</dd></div></dl>
     <nav class="subnav" aria-label="Progress pages">${TABS.map(([k, t]) => `<a href="#progress${k && `-${k}`}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div></section><div class="wrap" id="page"></div>`;
   ({ '': overview, strength, goals, history, photos })[tab](ss, now, s);
+  $('.subnav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 /* ---------- overview ---------- */
 function overview(ss, now) {

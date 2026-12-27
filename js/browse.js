@@ -15,11 +15,11 @@ const find = { q: '', time: '', area: '', type: '', kit: '', quiet: '', fav: '' 
 const star = x => { const on = st().favs.includes(x.id); return `<button class="icon fav" data-do="fav" data-id="${x.id}" aria-pressed="${on}" aria-label="Favourite: ${x.name}">${icon('star')}</button>`; };
 const mins = r => Math.max(1, Math.round(setsLength(r.items.map(i => ({ ...i, target: i.n })), 60) / 60));
 let shown = 8;
-const tile = (x, note) => `<li><a href="#w-${x.id}">${figure(x.levels[cfg().level][0].id)}<div>${note ? `<p class="why">${note}</p>` : ''}<h3>${x.name}</h3><p class="soft small">${x.min} min · ${TYPES[x.type]}${note ? '' : ` · ${AREA_NAMES[x.area]}`}</p></div></a>${note ? '' : star(x)}</li>`;
+const tile = (x, note, at = 0) => `<li><a href="#w-${x.id}">${figure(x.levels[cfg().level][at].id)}<div>${note ? `<p class="why">${note}</p>` : ''}<h3>${x.name}</h3><p class="soft small">${x.min} min · ${TYPES[x.type]}${note ? '' : ` · ${AREA_NAMES[x.area]}`}</p></div></a>${note ? '' : star(x)}</li>`;
 export function workouts() {
   const rs = st().routines, day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
   main.innerHTML = `<div class="wrap"><section class="sec"><h1>Workouts</h1>${SWITCH('workouts')}
-    <h2>Picked for you</h2><ul class="wlist picks">${picks(cfg(), st().sessions, day).map(p => tile(p.x, p.why)).join('')}</ul>
+    <h2>Picked for you</h2><ul class="wlist picks">${picks(cfg(), st().sessions, day).map((p, i) => tile(p.x, p.why, i % p.x.levels[cfg().level].length)).join('')}</ul>
     <a class="promo" href="#programs"><strong>Programs</strong><span>${st().program ? `You’re on ${P_BY_ID[st().program.id].name}` : 'Weeks of training, planned for you'}</span>${icon('right')}</a></section>
     <section class="sec" style="padding-top:0"><h2>All workouts</h2><form id="wf"><div class="bar1"><input type="search" name="q" placeholder="Search ${WORKOUTS.length} workouts" aria-label="Search workouts" value="${esc(find.q)}" autocomplete="off"><button type="button" class="btn" data-do="wfilter" aria-expanded="${opened}" aria-controls="wmore">Filter<span id="wn"></span></button></div>
       <div id="wmore" ${opened ? '' : 'hidden'}><div class="find wide"><select name="time" aria-label="Time">${options([['', 'Any time'], ['10', '10 min or less'], ['20', '11 to 20 min'], ['30', 'Over 20 min']], find.time)}</select><select name="area" aria-label="Area">${options([['', 'Any area'], ...Object.entries(AREA_NAMES)], find.area)}</select>
