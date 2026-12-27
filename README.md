@@ -41,6 +41,18 @@ In the GitHub repo: **Settings > Pages > Deploy from a branch > main, / (root) >
 - Three sets at the top of the range means you're ready for the next rung.
 - Big days grow 5% from the best of the last three, 8% after "Too easy", and hold after "Too hard" or when cut short. After two weeks away they step back 15%.
 
+### Why these exercises
+
+Muscle-activity studies show how hard a muscle works in an exercise, not how much it grows, so they guide the choice rather than settle it.
+
+- **Little rotation.** A [review of eight trials](https://pubmed.ncbi.nlm.nih.gov/35438660/) favours planned variety over random or frequent changes. Main exercises stay until they are outgrown, and the rest change every four weeks.
+- **Pairs work different muscles.** [Opposing pairs](https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/) save time and allow more reps. Pairs for the same muscle do the opposite.
+- **Narrow push-ups, no bench dips.** [Hands close together](https://pmc.ncbi.nlm.nih.gov/articles/PMC4732391/) worked the triceps and chest hardest, while [bench dips](https://pmc.ncbi.nlm.nih.gov/articles/PMC9603242/) take the shoulder further back than other dips.
+- **Pull-ups, chin-ups and rows.** [Pull-ups and chin-ups](https://pubmed.ncbi.nlm.nih.gov/21068680/) for the lats, [rows and Y raises](https://minds.wisconsin.edu/bitstream/handle/1793/76924/Edelburg_Holly_Thesis.pdf?sequence=1) for the middle and lower back of the shoulders.
+- **Sliding leg curls and Nordics for hamstrings.** Both [beat the single-leg deadlift](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492645/), which is kept for glutes.
+- **One leg at a time.** Single-leg squats, deadlifts and step-ups worked the [glutes](https://pmc.ncbi.nlm.nih.gov/articles/PMC6350668/) more than plain squats.
+- **Short bodyweight cardio.** [Eleven minutes, three times a week](https://pmc.ncbi.nlm.nih.gov/articles/PMC8136567/) of burpees, high knees and jump squats raised fitness.
+
 The three-set, hardest-version-you-can-do idea and the paired exercises follow the [r/bodyweightfitness Recommended Routine](https://www.reddit.com/r/bodyweightfitness/wiki/kb/recommended_routine/).
 
 ## Change it

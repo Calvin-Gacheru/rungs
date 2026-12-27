@@ -19,34 +19,32 @@ const LADDERS = {
   press: L('push', 'incline-pushup:0:8-15 knee-pushup:4:8-15 decline-pushup:12:10-20 archer-pushup:35:6-12 one-arm-pushup:80:3-8'),
   narrow: L('push', 'knee-pushup:0:6-12 diamond-pushup:10:8-18 planche-pushup:40:5-12'),
   shoulders: L('push', 'shoulder-tap:0:8-16 pike-pushup:8:8-16 handstand-pushup:50:3-8'),
-  dip: L('push', 'bent-dip:0:8-15 straight-dip:8:10-18 raised-dip:16:10-20 chair-dip:45:6-15'),
-  pull: L('pull', 'negative-pullup:0:3-8 chinup:2:3-8 wide-pullup:8:5-10 l-pullup:16:4-10 archer-pullup:22:3-8'),
   chin: L('pull', 'negative-pullup:0:3-8 chinup:2:3-10 close-chinup:9:6-12 commando-pullup:16:5-12 towel-pullup:22:4-10'),
   row: L('pull', 'towel-row:0:10-15 bent-row:0:8-15 table-row:4:8-15 raised-row:14:8-15'),
-  rear: L('pull', 'superman-hold:0:15-40 prone-y:2:10-15 snow-angel:5:8-15 prone-swimmer:9:10-20'),
+  rear: L('pull', 'superman-hold:0:15-40 snow-angel:2:8-15 prone-y:5:10-20 prone-swimmer:20:10-20'),
   single: L('squat', 'assisted-squat:0:10-15 split-squat:15:8-15 bulgarian-squat:30:10-18 shrimp-squat:100:5-10 pistol-squat:150:4-10'),
   lunge: L('squat', 'reverse-lunge:0:8-14 walking-lunge:25:10-18 jumping-lunge:80:6-14'),
-  hinge: L('squat', 'glute-bridge:0:12-20 single-bridge:20:10-16 single-deadlift:35:8-15 hamstring-curl:80:6-12 nordic-negative:150:3-8'),
+  hinge: L('squat', 'glute-bridge:0:12-20 single-bridge:20:10-16 hamstring-curl:30:6-12 nordic-negative:120:3-8'),
   calf: L('squat', 'calf-raise:0:15-25 single-calf:25:12-20'),
   hang: L('pull', 'reverse-crunch:0:8-15 leg-raise:3:8-15 hanging-knee-raise:8:8-15 hanging-leg-raise:15:6-14'),
   brace: L('push', 'dead-bug:0:6-12 plank:8:30-60 hollow-hold:15:20-50 hollow-rock:35:10-25'),
 };
-// These change every week, to keep it interesting.
+// These stay for four weeks, then change: enough variety to reach the whole muscle, without swapping so often that nothing improves.
 const MIX = {
-  pushmix: ['wide-pushup:10-20', 'staggered-pushup:6-12', 'hindu-pushup:6-15', 'spiderman-pushup:5-10', 't-pushup:5-10'],
-  side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'russian-twist:12-25', 'scissor-kick:10-20'],
-  legmix: ['step-up:10-18', 'lateral-lunge:8-14', 'curtsy-lunge:8-14', 'sumo-squat:15-30'],
+  pushmix: ['hindu-pushup:6-15', 'staggered-pushup:6-12', 'spiderman-pushup:5-10', 't-pushup:5-10'],
+  side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'side-plank:20-45'],
+  legmix: ['step-up:10-18', 'single-deadlift:8-15', 'curtsy-lunge:8-14'],
 }, EASY = { pushmix: 'knee-pushup:6-12' };
-const INSTEAD = { heavypull: 'row', pull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
+const INSTEAD = { heavypull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
 
-// Monday to Saturday. `*push` is the big set of the week for that lift, and `!` marks a strength exercise with long rests. Exercises run in pairs, so one part rests while the other works.
+// Monday to Saturday. `*push` is the big set of the week for that lift, and `!` marks a strength exercise with long rests. Exercises run in pairs that work different muscles, so one part rests while the other works.
 export const WEEK = [
-  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 rear:3 hinge:3 hang:3 brace:2', lift: 'push' },
-  { name: 'Pull strength', plan: '!heavypull:4 side:3 row:3 dip:3 chin:3 hang:3 brace:2', cardio: 'shadow-boxing jump-squat skipping burpee' },
-  { name: 'Squat day', plan: '*squat chin:3 shoulders:3 rear:3 pushmix:3 side:3 calf:3 brace:2', lift: 'squat' },
-  { name: 'Push and core', plan: 'press:4 row:3 narrow:3 hang:3 dip:3 side:3 brace:2', cardio: 'skipping burpee shadow-boxing jump-squat' },
+  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 hinge:3 hang:3 rear:3 brace:2', lift: 'push' },
+  { name: 'Pull strength', plan: '!heavypull:4 narrow:3 row:3 side:3 chin:3 brace:2 hang:3', cardio: 'shadow-boxing jump-squat skipping burpee' },
+  { name: 'Squat day', plan: '*squat chin:3 shoulders:3 calf:3 rear:3 side:3 pushmix:3 brace:2', lift: 'squat' },
+  { name: 'Push and core', plan: 'press:4 row:3 narrow:3 hang:3 pushmix:3 brace:2 side:3', cardio: 'skipping burpee shadow-boxing jump-squat' },
   { name: 'Pull-up day', plan: '*pull pushmix:3 row:3 hinge:3 calf:3 hang:3 brace:2', lift: 'pull', cardio: 'shadow-boxing burpee skipping high-knees' },
-  { name: 'Push and leg strength', plan: '!heavypush:4 !heavyleg:4 shoulders:3 row:3 legmix:3 hinge:3 calf:3' },
+  { name: 'Push and leg strength', plan: '!heavypush:4 !heavyleg:4 shoulders:3 legmix:3 row:3 hinge:3 calf:3' },
 ];
 export const dow = t => (new Date(t).getDay() + 6) % 7;
 const isMorning = x => x.src === 'morning', isMain = x => /^day:\d$/.test(x.src || '');
@@ -58,14 +56,14 @@ export const cleanSwaps = s => (s && typeof s === 'object' && !Array.isArray(s) 
 export function swapped(id, swaps) { const seen = new Set(); while (id && swaps && Object.hasOwn(swaps, id) && !seen.has(id)) { seen.add(id); id = swaps[id]; } return id; }
 export function setSwap(swaps, from, to) { const s = { ...swaps }; if (to === from) delete s[from]; else { s[from] = to; delete s[to]; } return s; }
 const LOUD = ['jump-squat', 'skater-jump', 'jumping-lunge', 'mountain-climber'], isCardio = e => e.group === 'cardio' || LOUD.includes(e.id);
-// What could stand in for an exercise: the closest few that are easier, about the same, and harder. The day's main lift only trades with its own kind.
+// Everything that could stand in for an exercise: it trains the muscle listed first and needs nothing they don't have. Easier first, closest match first. The day's main lift only trades with its own kind.
 export function options(id, c, { avoid = [], main: lead = false, cardio = false } = {}) {
   const e = BY_ID[id]; cardio ||= e.group === 'cardio';
   const l = Object.values(BY_ID).filter(x => x.id !== id && !avoid.includes(x.id) && !['mobility', 'cardio'].includes(cardio ? '' : x.group) && x.id !== 'scap-pull' && (cardio ? isCardio(x) : AREA[x.group] === AREA[e.group]) && (usable(x, c.settings) || x.id === 'skipping') && swapped(x.id, c.swaps) === x.id
     && (!lead || x.group === e.group && !x.side && !x.hold && x.level <= e.level && (e.group !== 'legs' || /squat/.test(x.id))));
   const score = x => 2 * x.main.filter(m => e.main.includes(m)).length + (x.group === e.group ? 2 : 0) + (x.hold === e.hold ? 1 : 0) - Math.abs(x.level - e.level);
-  const same = l.filter(x => cardio || x.main.some(m => e.main.includes(m))), near = (same.length ? same : l).sort((a, b) => score(b) - score(a));
-  return [-1, 0, 1].flatMap(step => near.filter(x => Math.sign(x.level - e.level) === step).slice(0, step > 0 ? 2 : 3).map(x => ({ id: x.id, step })));
+  const same = l.filter(x => cardio || x.main.includes(e.main[0])), near = (same.length ? same : l).sort((a, b) => score(b) - score(a));
+  return [-1, 0, 1].flatMap(step => near.filter(x => Math.sign(x.level - e.level) === step).map(x => ({ id: x.id, step })));
 }
 
 /* ---------- where someone is now ---------- */
@@ -120,7 +118,7 @@ const weekNo = now => Math.round((weekStart(now) - new Date(2026, 11, 28)) / (7 
 function mixed(name, c, now, used) {
   if (EASY[name] && nums(c).push < 8) { const [id, r] = EASY[name].split(':'), [lo, hi] = r.split('-').map(Number); if (!used.has(id)) return { id, lo, hi }; }
   const l = MIX[name].map(t => { const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, lo, hi }; }).filter(r => usable(BY_ID[r.id], c.settings) && !used.has(r.id));
-  const k = weekNo(now) * (name === 'side' ? 3 : 1) + (name === 'side' ? dow(now) : name === 'pushmix' ? dow(now) / 2 | 0 : 0); return l[((k % l.length) + l.length) % l.length] || null;
+  const k = Math.floor(weekNo(now) / 4) + (name === 'legmix' ? 0 : dow(now)); return l[((k % l.length) + l.length) % l.length] || null;
 }
 
 /* ---------- the workouts ---------- */
@@ -156,13 +154,13 @@ export const cardioMinutes = w => (w.cardio ? Math.round(w.cardio.spec.rounds * 
 // Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Each one has legs, a push, a
 // pull or back exercise and core. `exercise:lift*share` is sized from a main lift, `exercise:number` is fixed.
 const DAWN = [
-  ['First light', 'reverse-lunge:squat*.25 wide-pushup:push*.6 superman-hold:30 plank:30'],
-  ['Daybreak', 'squat:squat*.5 pushup:push*.6 chinup:pull*.35 side-plank:20'],
-  ['Sunrise', 'glute-bridge:squat*.45 staggered-pushup:push*.3 pullup:pull*.35 dead-bug:8'],
-  ['Early bird', 'sumo-squat:squat*.5 pushup:push*.6 prone-y:12 bicycle-crunch:12'],
-  ['Wake-up call', 'lateral-lunge:squat*.2 hindu-pushup:push*.45 pullup:pull*.35 mountain-climber:15'],
-  ['Rise and shine', 'squat:squat*.5 pushup:push*.6 close-chinup:pull*.3 reverse-crunch:12'],
-], SUNDAY = ['Slow Sunday', 'jumping-jack:30 squat:squat*.5 pushup:push*.7 pullup:pull*.35 plank:30'];
+  ['First light', 'reverse-lunge:squat*.25 diamond-pushup:push*.45 superman-hold:30 plank:30'],
+  ['Daybreak', 'squat:squat*.5 pushup:push*.65 chinup:pull*.35 side-plank:20'],
+  ['Sunrise', 'glute-bridge:squat*.45 staggered-pushup:push*.35 pullup:pull*.35 dead-bug:8'],
+  ['Early bird', 'sumo-squat:squat*.5 pushup:push*.65 prone-y:12 bicycle-crunch:10'],
+  ['Wake-up call', 'lateral-lunge:squat*.2 hindu-pushup:push*.5 pullup:pull*.35 mountain-climber:15'],
+  ['Rise and shine', 'squat:squat*.5 pushup:push*.65 close-chinup:pull*.3 reverse-crunch:12'],
+], SUNDAY = ['Slow Sunday', 'jumping-jack:30 squat:squat*.5 pushup:push*.75 pullup:pull*.35 plank:30'];
 const EDGE = { squat: [6, 60], push: [3, 40], pull: [2, 12] };
 export function morning(c, now, d = dow(now)) {
   // Every week starts one further along, so no weekday always gets the same one. Sunday, with no evening, has its own.
