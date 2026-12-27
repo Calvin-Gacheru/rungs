@@ -36,7 +36,8 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | --- | --- |
 | `js/exercises.js` | Every exercise, its rep range and instructions |
 | `js/logic.js` | Workout generator, targets, level-ups, streaks |
-| `js/figure.js` | The drawn figures and their poses |
+| `js/figure.js` | Poses, equipment and the gym floor |
+| `js/athlete.js` | The shaded body: outlines, light and clothing |
 | `js/app.js` | Screens and the workout player |
 | `js/store.js` | Saving to the browser |
 
