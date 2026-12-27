@@ -5,13 +5,13 @@ import * as P from './plan.js';
 import { P_BY_ID } from './programs.js';
 import { AIMS, EXPERIENCE, place, recommend } from './start.js';
 import { figure, animate } from './figure.js';
-import { $, main, st, cfg, LINES, chips, plural, toast, save, app } from './ui.js';
+import { $, main, st, cfg, chips, plural, toast, save, app } from './ui.js';
 
 export const SAFETY = 'Stop any exercise that causes sharp pain. If you have an injury or a heart condition, check with a doctor before you start.';
 const ask = (k, t, u) => `<label class="f">${t}<input type="number" inputmode="numeric" min="0" max="${u === 'seconds' ? 3600 : 500}" name="${k}" placeholder="${u}"></label>`;
 export function setup() {
   const s = cfg(), first = !st().sessions.length;
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">A minute of questions, then a program that fits. You can change everything later.</p></div>${figure('pushup', { move: true })}</div></section>
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><h1>Find your starting rung</h1><p style="margin-top:10px">A minute of questions, then a program that fits. You can change everything later.</p></div>${figure('pushup', { move: true })}</div></section>
   <form class="wrap" id="place" novalidate><section class="sec" style="display:grid;gap:26px">
     <fieldset><legend>What do you want most?</legend><div class="chips">${chips('aim', Object.entries(AIMS), 'lean')}</div></fieldset>
     <fieldset><legend>How often have you trained lately?</legend><div class="chips">${chips('exp', Object.entries(EXPERIENCE), first ? 'some' : 'regular')}</div></fieldset>
@@ -55,7 +55,7 @@ export function settle() {
 function result(a) {
   const r = recommend(a), p = P_BY_ID[r.id], g = L.activeGroups(cfg()), s = cfg();
   const w = P.session(P.begin(p.id, P.monday(L.dayKey(Date.now())), { base: a.push || 10 }), { w: 1, i: 0 }, { levels: st().levels, settings: s, sessions: st().sessions, best: a.push || 0 }), mins = w.items && w.mode !== 'circuit' ? L.estimate({ items: w.items, rest: w.rest || s.rest }) : 0;
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><p>We suggest</p><h1>${p.name}</h1><p style="margin-top:10px">${r.why}</p><div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="pbegin" data-id="${p.id}" data-best="${a.push || ''}">Set it up</button><a class="btn" style="text-decoration:none" href="#program-${p.id}">Look inside</a></div></div>${figure(L.current(g[0], st().levels, s).id, { move: true })}</div></section>
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><p>We suggest</p><h1>${p.name}</h1><p style="margin-top:10px">${r.why}</p><div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="pbegin" data-id="${p.id}" data-best="${a.push || ''}">Set it up</button><a class="btn" style="text-decoration:none" href="#program-${p.id}">Look inside</a></div></div>${figure(L.current(g[0], st().levels, s).id, { move: true })}</div></section>
   <div class="wrap"><section class="sec"><p>${p.weeks} weeks, up to ${plural(p.days.length, 'day')} a week. ${s.days.length < p.days.length ? `You picked ${s.days.length}, so the least important sessions are left out.` : ''}${mins > s.minutes + 5 ? ` Full sessions take about ${mins} minutes, longer than the ${s.minutes} you asked for. On short days, use a quick workout from Today.` : ''}</p>
     <h2 style="margin:26px 0 12px">Your starting rungs</h2><ol class="plan">${g.map(k => { const e = L.current(k, st().levels, s); return `<li><a href="#move-${e.id}" tabindex="-1" aria-hidden="true">${figure(e.id)}</a><div><h3><a href="#move-${e.id}">${e.name}</a></h3><p class="soft small">${e.lo} to ${e.hi} ${e.hold ? 'seconds' : 'reps'}</p></div></li>`; }).join('')}</ol>
     <div class="row" style="margin-top:20px"><a class="btn" style="text-decoration:none" href="#programs">See all programs</a><button class="btn" data-do="nosetup">Just give me a workout</button></div></section></div>`;

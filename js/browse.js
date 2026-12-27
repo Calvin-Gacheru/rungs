@@ -8,7 +8,7 @@ import { figure } from './figure.js';
 import { start, dose } from './player.js';
 import { P_BY_ID } from './programs.js';
 import { pick } from './builder.js';
-import { $, main, st, cfg, esc, unit, icon, LINES, options, chips, plural, toast, save, act, app } from './ui.js';
+import { $, main, st, cfg, esc, unit, icon, options, chips, plural, toast, save, act, app } from './ui.js';
 
 let opened = false;
 const find = { q: '', time: '', area: '', type: '', kit: '', quiet: '', fav: '' };
@@ -41,7 +41,7 @@ export function workouts(all) {
 export function workout(id) {
   const x = W_BY_ID[id]; if (!x) return false;
   const p = build(x, cfg().level, cfg(), st().sessions), swaps = p.items.filter(i => i.was);
-  main.innerHTML = `<section class="court brief">${LINES}<div class="wrap hero"><div><a class="link" style="display:inline-block" href="#workouts">All workouts</a><h1>${x.name}</h1><p style="margin-top:8px">${x.about}</p><p style="margin-top:8px"><strong>${x.min} min · ${TYPES[x.type]} · ${AREA_NAMES[x.area]}</strong></p>
+  main.innerHTML = `<section class="court brief"><div class="wrap hero"><div><a class="link" style="display:inline-block" href="#workouts">All workouts</a><h1>${x.name}</h1><p style="margin-top:8px">${x.about}</p><p style="margin-top:8px"><strong>${x.min} min · ${TYPES[x.type]} · ${AREA_NAMES[x.area]}</strong></p>
     <div class="row" style="margin-top:14px"><button class="btn go" style="margin:0" data-do="wstart" data-id="${id}">Start workout</button><span style="color:#fff">${star(x)}</span></div></div>${figure(p.items[0].id, { move: true, label: BY_ID[p.items[0].id].name })}</div></section>
     <div class="wrap"><section class="sec"><form id="lv"><fieldset><legend>Difficulty</legend><div class="chips">${chips('level', LEVELS.map((l, i) => [i, l]), cfg().level)}</div></fieldset></form>
     <p style="margin-top:18px">${p.mode === 'sets' ? `${plural(p.items[0].sets, 'set')} of each, ${p.rest} seconds of rest, alternating between two exercises.` : p.mode === 'circuit' ? `${plural(p.spec.rounds, 'round')}, ${p.spec.work} seconds on and ${p.spec.rest} off.` : MODES[p.mode].about} About ${Math.round(lengthOf(p) / 60)} minutes${cfg().guide && x.area !== 'mobility' ? ', plus an optional warm-up and cool-down' : ''}.</p>

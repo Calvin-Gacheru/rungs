@@ -3,7 +3,7 @@ import { EXERCISES, BY_ID, GROUPS, MUSCLES, KIT, isVariant } from './exercises.j
 import * as L from './logic.js';
 import { figure } from './figure.js';
 import { muscleMap, loadOf, names } from './muscles.js';
-import { $, main, st, cfg, esc, unit, range, LINES, options, plural, act, app, save, toast } from './ui.js';
+import { $, main, st, cfg, esc, unit, range, options, plural, act, app, save, toast } from './ui.js';
 
 export const DIFF = ['', 'Easy', 'Moderate', 'Challenging', 'Hard', 'Very hard'];
 export const kitText = kit => (kit.length ? kit.map(k => KIT[k]).join(', ') : 'No kit');
@@ -43,7 +43,7 @@ act.clearfind = () => { for (const k in find) find[k] = ''; moves(); $('#find in
 export function move(id) {
   const e = BY_ID[id], s = cfg(), v = isVariant(e), lad = L.fullLadder(e.group), i = lad.indexOf(e), here = !v && L.current(e.group, st().levels, s) === e, b = L.best(id, st().sessions), miss = L.missing(e, s); tab = e.group;
   const side = (x, t) => (x ? `<a class="btn" style="text-decoration:none;color:inherit" href="#move-${x.id}">${t}: ${x.name}</a>` : '');
-  main.innerHTML = `<section class="court">${LINES}<div class="wrap hero"><div><a class="link" style="display:inline-block" href="#moves-${e.group}">All ${GROUPS[e.group].name.toLowerCase()}</a><h1>${e.name}</h1>
+  main.innerHTML = `<section class="court"><div class="wrap hero"><div><a class="link" style="display:inline-block" href="#moves-${e.group}">All ${GROUPS[e.group].name.toLowerCase()}</a><h1>${e.name}</h1>
     <p style="margin:10px 0 0">${GROUPS[e.group].timed ? `Timed · ${range(e)}` : `${v ? 'Variation' : `Rung ${i + 1} of ${lad.length}`} · 3 sets of ${range(e)}`}</p>
     <div class="row" style="margin-top:16px">${miss.length ? `<span>Needs ${kitText(miss).toLowerCase()}</span>` : v ? '' : here ? '<span class="here" style="margin:0;font-size:15px;padding:6px 12px">Your current rung</span>' : `<button class="btn go" style="margin:0" data-do="level" data-id="${id}">Make this my rung</button>`}</div></div>
     ${figure(id, { move: true, label: `${e.name} from start to finish` })}</div></section>
