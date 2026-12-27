@@ -24,7 +24,8 @@ export class Athlete {
     for (const s of ['l', 'r']) {
       const u = dir('upperarm_' + s, 'lowerarm_' + s), f = dir('lowerarm_' + s, 'hand_' + s), h = dir('hand_' + s, 'middle_01_' + s), w = u.clone().add(f), pole = u.clone().addScaledVector(w, -u.dot(w) / w.lengthSq());
       const pn = V().crossVectors(dir('hand_' + s, 'index_01_' + s), dir('hand_' + s, 'pinky_01_' + s)).normalize().multiplyScalar(s === 'l' ? -1 : 1);
-      this.arm[s] = { u, f, h, axis: V().crossVectors(pole, w).normalize(), palm: pn, lu: u.length(), lf: f.length() };
+      this.arm[s] = { u, f, h, axis: V().crossVectors(pole, w).normalize(), palm: pn, lu: u.length(), lf: f.length(), close: {} };
+      const flat = v => v.addScaledVector(pn, -v.dot(pn)).normalize(), md = flat(dir('middle_01_' + s, 'middle_03_' + s)); for (const n of ['index', 'middle', 'ring', 'pinky']) { const d = flat(dir(n + '_01_' + s, n + '_03_' + s)); this.arm[s].close[n] = new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(d, md), .85); }
       const t = dir('thigh_' + s, 'calf_' + s), c = dir('calf_' + s, 'foot_' + s), lw = t.clone().add(c), fp = V(0, 0, 1).addScaledVector(lw, -lw.z / lw.lengthSq());
       this.leg[s] = { t, c, axis: V().crossVectors(fp, lw).normalize(), lt: t.length(), lc: c.length() };
     }
@@ -74,7 +75,7 @@ export class Athlete {
       const rel = hq.clone().multiply(relaxed.clone().invert()), tw = 2 * Math.atan2(rel.x * fd.x + rel.y * fd.y + rel.z * fd.z, rel.w), tws = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw;
       fq = spun(fq, tws * .62, fd); this.set('lowerarm_' + s, fq); this.set('hand_' + s, hq);
       const ax = V().crossVectors(A.h, A.palm).normalize(), c = H.curl ?? .28;
-      for (const f of ['index', 'middle', 'ring', 'pinky']) for (const k of [1, 2, 3]) { const n = `${f}_0${k}_${s}`; b[n].quaternion.setFromAxisAngle(ax, c * (k === 1 ? .8 : 1.1)); }
+      for (const f of ['index', 'middle', 'ring', 'pinky']) for (const k of [1, 2, 3]) { const n = `${f}_0${k}_${s}`; b[n].quaternion.setFromAxisAngle(ax, c * (k === 1 ? .8 : 1.1)); if (k === 1) b[n].quaternion.premultiply(A.close[f]); }
       const tx = A.h.clone().normalize(); for (const k of [1, 2, 3]) b[`thumb_0${k}_${s}`].quaternion.setFromAxisAngle(tx, side[s] * -(H.thumb ?? c * .25) * (k === 1 ? 1 : .8)).multiply(new T.Quaternion().setFromAxisAngle(ax, k > 1 ? c * .35 : 0));
       const F = P['foot' + s], L = this.leg[s], hp = this.at('thigh_' + s), g = this.limb(hp, F.p, L.lt, L.lc, F.pole);
       this.set('thigh_' + s, turnTo(L.t, L.axis, g.mid.clone().sub(hp), g.axis)); this.set('calf_' + s, turnTo(L.c, L.axis, g.end.clone().sub(g.mid), g.axis));
@@ -110,7 +111,7 @@ export function poseAt(id, ms, turnOff) {
   const { q, X, keys, n } = prep(id), m = moment(id, ms), how = plan(id), t = m.t, [i, w] = span(n, t), a = keys[i], b = keys[i + 1], leap = how.kind === 'leap', S = .0165;
   const three = k => { if (n < 3) return a[k].clone().lerp(b[k], w); const x = 2 * (t - .5) * (t - 1), y = 4 * t * (1 - t), z = 2 * t * (t - .5); return keys[0][k].clone().multiplyScalar(x).addScaledVector(keys[1][k], y).addScaledVector(keys[2][k], z); };
   const lift = V(0, (m.lift + m.bob) * S, 0), h = (leap ? three('h') : a.h.clone().lerp(b.h, w)).add(lift), s = h.clone().add(swing(a.s.clone().sub(a.h), b.s.clone().sub(b.h), w)), P = { h, s, breath: m.breath };
-  const u = s.clone().sub(h).normalize(); P.fwd = q.native ? swing(a.fwd, b.fwd, w) : V(u.y * q.fr, -u.x * q.fr, 0); const F = P.fwd.clone();
+  const u = s.clone().sub(h).normalize(); P.fwd = q.native ? swing(a.fwd, b.fwd, w) : V(u.y * q.fr, -u.x * q.fr, 0); const F = P.fwd.clone().addScaledVector(u, -P.fwd.dot(u)).normalize(); P.fwd = F.clone();
   for (const k of ['bow', 'rollS', 'rollH']) P[k] = lerp(a[k], b[k], w);
   if (a.head || b.head) P.head = swing(a.head || a.u, b.head || b.u, w); if (a.look || b.look) P.look = (a.look || a.fwd).clone().lerp(b.look || b.fwd, w);
   const jump = how.kind === 'jump' ? (t - how.ground) / (how.air - how.ground) : -1;
@@ -120,15 +121,22 @@ export function poseAt(id, ms, turnOff) {
     if (how.kind === 'jump') { const hi = how.air > how.ground, low = hi ? p : z, high = hi ? z : p, lo = hi ? ma : mb; if (jump >= 0 && lo !== 'free' && lo !== 'fist' && high.y > low.y + .05) return low.clone().lerp(high, clamp((jump - .62) / .38)); if (jump < 0 && how.ground !== .5 && lo !== 'free') return low.clone(); }
     if (pinA && pinB) { if (gap > .2 && !X.slide) now.y += Math.min(.13, gap * .2) * Math.sin(Math.PI * clamp(w)); return now; }
     if (gap < .12 || X.linear) return now;
+    if (k.startsWith('hand')) {
+      const g = k.endsWith('r') ? 1 : -1, axes = K0 => { const K = { ...K0, fwd: K0.fwd.clone().addScaledVector(K0.u, -K0.fwd.dot(K0.u)).normalize() }, R = V().crossVectors(K.fwd, K.u).normalize().applyAxisAngle(K.u, K.rollS); return { R, F: K.fwd.clone().applyAxisAngle(K.u, K.rollS), J: K.s.clone().addScaledVector(R, g * .2) }; };
+      const x = axes(a), y = axes(b), va = p.clone().sub(x.J), vb = z.clone().sub(y.J), c = (v, X, K) => [v.dot(K.u), v.dot(X.F), v.dot(X.R) * g], ca = c(va, x, a), cb = c(vb, y, b), J = s.clone().addScaledVector(rr, g * .2); let q3;
+      if (Math.abs(ca[2]) < .3 && Math.abs(cb[2]) < .3 && !X.wide) { const an = q => { let t = Math.atan2(q[1], q[0]); return t < -1.6 ? t + 2 * Math.PI : t; }, t0 = an(ca), t1 = an(cb), r0 = Math.hypot(ca[0], ca[1]), r1 = Math.hypot(cb[0], cb[1]), th = lerp(t0, t1, w), rad = lerp(r0, r1, w) + .10 * Math.sin(Math.PI * w) * Math.min(1, Math.abs(t1 - t0) / 2) * (Math.min(r0, r1) > .4 ? 0 : 1); q3 = [Math.cos(th) * rad, Math.sin(th) * rad, lerp(ca[2], cb[2], w)]; }
+      else { const m3 = swing(V(...ca), V(...cb), w); q3 = [m3.x, m3.y, m3.z]; }
+      const r = J.addScaledVector(u, q3[0]).addScaledVector(ff, q3[1]).addScaledVector(rr, q3[2] * g); r.y = Math.max(r.y, .05); return r;
+    }
     const r = base.clone().add(swing(p.clone().sub(a[from]), z.clone().sub(b[from]), w)); r.y = Math.max(r.y, .05); return r;
   };
   const rt = V().crossVectors(F, u), rr = rt.clone().applyAxisAngle(u, P.rollS), ff = F.clone().applyAxisAngle(u, P.rollS), hf = F.clone().applyAxisAngle(u, P.rollH), hr = rt.clone().applyAxisAngle(u, P.rollH);
   for (const [side, hn, fn] of SIDES) {
     const g = side === 'r' ? 1 : -1, arm = side === 'r' ? q.eb : q.eb2, out = rr.clone().multiplyScalar(g);
-    let p; if (q.arc) { const va = a['hand' + side].clone().sub(a.s), vb = b['hand' + side].clone().sub(b.s), lat = V(0, 0, 1); void lat; const aa = Math.atan2(va.y, va.x), ab = Math.atan2(vb.y, vb.x); let d = ab - aa; if (q.arc < 0 && d < 0) d += 2 * Math.PI; if (q.arc > 0 && d > 0) d -= 2 * Math.PI; const r = lerp(Math.hypot(va.x, va.y), Math.hypot(vb.x, vb.y), w), e = aa + d * w; p = V(s.x + Math.cos(e) * r, s.y + Math.sin(e) * r, lerp(va.z, vb.z, w)); } else p = move('hand' + side, 'hm' + side, s, 's');
+    let p; if (q.arc && !q.native) { const va = a['hand' + side].clone().sub(a.s), vb = b['hand' + side].clone().sub(b.s), lat = V(0, 0, 1); void lat; const aa = Math.atan2(va.y, va.x), ab = Math.atan2(vb.y, vb.x); let d = ab - aa; if (q.arc < 0 && d < 0) d += 2 * Math.PI; if (q.arc > 0 && d > 0) d -= 2 * Math.PI; const r = lerp(Math.hypot(va.x, va.y), Math.hypot(vb.x, vb.y), w), e = aa + d * w; p = V(s.x + Math.cos(e) * r, s.y + Math.sin(e) * r, lerp(va.z, vb.z, w)); } else p = move('hand' + side, 'hm' + side, s, 's');
     const ma = a['hm' + side], mb = b['hm' + side], pin = m => m !== 'free' && m !== 'fist', md = w < .5 ? ma : mb, on = pin(ma) && pin(mb) ? 1 : pin(ma) ? 1 - sm(w * 2.2) : pin(mb) ? sm(w * 2.2 - 1.2) : 0, held = pin(ma) && pin(mb) && a['hand' + side].distanceTo(b['hand' + side]) < .2 && !(how.kind === 'jump');
     const mm = pin(ma) && !pin(mb) ? ma : pin(mb) && !pin(ma) ? mb : md, H = { p, held, mix: on, curl: .16 };
-    if (!on && !q.arc) { const r = p.clone().sub(s); r.z -= g * .218; const L = r.length(); if (L > .47) p = H.p = p.clone().addScaledVector(r, .11 * sm((L - .47) / .06)); } // straight arms stay straight
+    if (!on && !(q.arc && !q.native)) { const r = p.clone().sub(s); r.z -= g * .218; const L = r.length(); if (L > .47) p = H.p = p.clone().addScaledVector(r, .11 * sm((L - .47) / .06)); } // straight arms stay straight
     // elbows: back towards the feet and out to the sides when pushing, down when pulling
     const v = p.clone().sub(s), across = V(-v.y, v.x, 0).multiplyScalar(-arm), pole = across.normalize();
     const flare = X.flare ?? (mm === 'grip' ? .55 : mm === 'flat' ? .75 : .35);
@@ -138,17 +146,19 @@ export function poseAt(id, ms, turnOff) {
     if (X.pole) { const o = X.pole; pole.copy(u).multiplyScalar(o[1]).addScaledVector(ff, o[0]).addScaledVector(out, o[2]); } H.pole = pole;
     H.lay = out.clone().multiplyScalar(-.6).addScaledVector(u, -.7).addScaledVector(ff, -.12);
     if (mm === 'wall') pole.copy(u).multiplyScalar(-1).addScaledVector(out, .45);
-    const ahead = u.clone().setY(0); if (ahead.lengthSq() < .05) ahead.copy(F).setY(0); ahead.normalize();
+    if (mm === 'flat' && F.y > .5) pole.copy(out).addScaledVector(Y, .25);
+    const ahead = u.clone().setY(0); if (F.y > .5) ahead.multiplyScalar(-1); if (ahead.lengthSq() < .05) ahead.copy(F).setY(0); ahead.normalize();
     if (mm === 'flat') { H.dir = (X.fingers ? vec(X.fingers) : ahead.clone().addScaledVector(V().crossVectors(ahead, Y).multiplyScalar(Math.sign(V().crossVectors(ahead, Y).dot(out)) || 1), .12)).normalize(); if (X.fingersIn) H.dir.addScaledVector(out, -X.fingersIn).setY(0).normalize(); H.palm = V(0, -1, 0); H.curl = lerp(.16, -.05, on); H.thumb = 0; }
     if (mm === 'wall') { H.dir = Y.clone(); H.palm = V(1, 0, 0); H.curl = lerp(.16, -.05, on); H.thumb = 0; }
     if (mm === 'forearm') { H.dir = X.fingers ? vec(X.fingers) : ahead.clone(); if (X.fingers) pole.copy(H.dir).multiplyScalar(-1).addScaledVector(Y, -1); H.palm = V(0, -1, 0); H.curl = .1; }
     if (mm === 'grip') { const bar = q.solid.find(o => o.t === 'bar'), over = bar && s.y > p.y + .1; const sup = (X.under ? -1 : 1); H.dir = bar ? (over ? F.clone().setY(-.2).normalize() : Y.clone()) : v.clone().normalize(); H.palm = bar ? (over ? V(0, -1, 0) : V(sup, 0, 0)) : (X.palm ? vec(X.palm) : F.clone()); if (X.neutral) H.palm = V(0, 0, -g); H.curl = lerp(.16, 1.25, on); H.thumb = .5; }
     if (ma === 'fist' || mb === 'fist') { H.curl = 1.35; H.thumb = .6; }
     if (X.palms) { H.dir = v.clone().normalize(); H.palm = u.clone().multiplyScalar(X.palms[1]).addScaledVector(ff, X.palms[0]).addScaledVector(out, X.palms[2]).normalize(); H.mix = 1; if (X.along) H.dir = ff.clone().multiplyScalar(X.along[0]).addScaledVector(u, X.along[1]).addScaledVector(out, X.along[2]).normalize(); }
+    if (X.temple) { const hd = (P.head || u).clone().normalize(); H.p = s.clone().addScaledVector(hd, .235).addScaledVector(ff, .03).addScaledVector(out, .145); H.dir = ff.clone().multiplyScalar(-.75).addScaledVector(out, -.45).addScaledVector(hd, .35).normalize(); H.palm = out.clone().multiplyScalar(-1); H.mix = 1; H.curl = .22; H.held = false; H.pole = out.clone().addScaledVector(ff, .35).addScaledVector(u, -.1); }
     if (X.fist) { H.curl = 1.3; H.thumb = .6; }
     P['hand' + side] = H;
     let fp = leap ? three('foot' + side) : move('foot' + side, 'fm' + side, h, 'h'); fp.y += m.lift * S; if (X.over && side === 'l') fp.y += X.over * Math.sin(Math.PI * clamp(w));
-    const fo = hr.clone().multiplyScalar(g), hip = h.clone().addScaledVector(hr, g * .113), d = fp.clone().sub(hip), dn = d.clone().normalize(), kpole = hf.clone().multiplyScalar(Math.max(.05, -dn.dot(u))).addScaledVector(u, dn.dot(hf)).normalize().addScaledVector(fo, X.knees ?? .18); if (X.kneeOut) kpole.addScaledVector(fo, lerp(...X.kneeOut, w));
+    const fo = hr.clone().multiplyScalar(g), hip = h.clone().addScaledVector(hr, g * .113), d = fp.clone().sub(hip), dn = d.clone().normalize(), kpole = hf.clone().multiplyScalar(-dn.dot(u)).addScaledVector(u, dn.dot(hf)).normalize().addScaledVector(fo, X.knees ?? .18); if (X.kneeOut) kpole.addScaledVector(fo, lerp(...X.kneeOut, w));
     if (X.outR && side === 'r') kpole.addScaledVector(fo, X.outR);
     const FO = { p: fp, pole: kpole };
     // knee position decides how a free foot hangs

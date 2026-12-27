@@ -30,7 +30,7 @@ export function solve(id) {
   const rects = [...prop.matchAll(/<rect class="prop"[^>]* x="(\d+)" y="(-?\d+)" width="(\d+)"/g)].map(m => m.slice(1).map(Number));
   const has = { bar: /steel/.test(prop), table: prop.includes('M30 56'), towel: prop.includes('towel'), wall: rects.find(r => r[1] < 0), boxes: rects.filter(r => r[1] > 0) };
   const info = { id, fr, has, eb: B.eb ?? A.eb ?? -1, kb: A.kb ?? -1, arc: A.arc, link: A.link, X, props: X.props || [] }; info.eb2 = A.eb2 ?? info.eb;
-  if (X.keys) return cache[id] = { ...info, native: true, solid: [], keys: X.keys.map(k => ({ ...X.base, ...k })) };
+  if (X.keys) return cache[id] = { ...info, native: true, solid: X.wallX ? [{ t: 'wall', x: X.wallX }] : [], keys: X.keys.map(k => ({ ...X.base, ...k })) };
   const keys = raw.map(o => { const r = { bow: 0, ...o }; r.head ??= pick('head'); r.point ??= pick('point'); r.hand2 ??= pick('hand2') || r.hand; r.foot2 ??= pick('foot2') || r.foot; return r; });
   if (X.even) keys.forEach(o => { const m = (o.hand[0] + o.hand2[0]) / 2; o.hand = o.hand2 = [m, (o.hand[1] + o.hand2[1]) / 2]; });
   // --- what each hand and foot is doing
@@ -94,6 +94,8 @@ export function solve(id) {
   if (has.wall) { const w = has.wall, n = near(w[0]); info.solid.push({ t: 'wall', x: X.wall ?? (modes[0].hand === 'wall' ? out[0].hand[0] + .045 : n.x + (w[0] - n.x2) * US) }); }
   if (has.bar) info.solid.push({ t: 'bar', x: out[0].hand[0], y: x[ys.grip.i] });
   if (has.table) info.solid.push({ t: 'table', x: out[0].hand[0], y: x[ys.grip.i] });
+  for (const k of out) if (k.s[1] < .2 && (k.s[0] - k.h[0]) * fr < 0) { // flat on his back
+    k.head = [-fr, .05, 0]; for (const [n, z] of [['hand', 1], ['hand2', -1]]) if (k.modes[n] === 'flat') k[n] = [k.s[0] + fr * .50, .045, z * .315]; }
   X.fix?.(out);
   const w = info.solid.find(o => o.t === 'wall'); if (w && X.wallAt === 'foot') w.x = Math.max(...out.map(k => k.foot[0])) + .09; if (w && X.wallAt === 'back') { w.x = Math.min(...out.map(k => Math.min(k.s[0], k.h[0]))) - .15; w.side = -1; }
   if (X.post) { info.solid = [{ t: 'post', x: out[0].hand[0] - .04, z: .36 }]; }
