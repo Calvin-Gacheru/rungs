@@ -1,7 +1,8 @@
 // Where the joints are at each end of every movement. [start, end, equipment, which end to show when still, optional halfway pose]
 // s shoulder, h hip, foot/hand (near side), foot2/hand2 (far side, or the right side in a front view), head offset from the shoulder.
 // kb/eb choose which way knees and elbows bend; fr -1 turns the body to face the other way; bow curves the back (+ rounds, - arches);
-// point relaxes the toes; toe goes up on the toes; arc swings the arms round the shoulder; fast is the length of one full cycle in ms.
+// point relaxes the toes; toe goes up on the toes; arc swings the arms round the shoulder; fast is the length of one full cycle in ms;
+// over lifts the far foot clear of a step. When each movement happens is decided in motion.js.
 export const ARM = 20, LEG = 26, FLOOR = 122;
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 // Straight body from shoulder to foot.
@@ -70,7 +71,7 @@ export const POSES = {
   'glute-bridge': [p([62, 115], [106, 116], [98, 119], [132, 118], { kb: -1, head: [-14, -2] }), p([62, 115], [103, 98], [98, 119], [132, 118], { kb: -1, head: [-14, -2] }), '', 1],
   'calf-raise': [p([100, 23], [100, 67], [104, 62], [100, 118]), p([102, 15], [102, 59], [106, 54], [102, 110], { toe: 1 }), '', 0],
   'wall-sit': [p([70, 48], [70, 92], [86, 82], [96, 118]), p([70, 49], [70, 92], [86, 83], [96, 118]), wall(54), 0],
-  'jump-squat': [p([106, 64], [79, 99], [72, 78], [100, 118], { eb: -1 }), p([104, 10], [102, 54], [120, -22], [100, 105]), '', 0],
+  'jump-squat': [p([106, 64], [79, 99], [72, 78], [100, 118], { eb: -1, arc: -1 }), p([104, 10], [102, 54], [120, -22], [100, 105]), '', 0],
 
   'dead-bug': [lie({ hand: [70, 76], hand2: [74, 76], foot2: [142, 90] }), lie({ hand: [34, 100], hand2: [74, 76], foot: [164, 110], foot2: [142, 90] }), '', 1],
   plank: [line([146, 97], [51, 117], [167, 117]), line([146, 98], [51, 117], [167, 117]), '', 0],
@@ -113,10 +114,10 @@ export const POSES = {
 
   'sumo-squat': [front([100, 28], [100, 72], [94, 56], [76, 118]), front([100, 52], [100, 95], [96, 78], [70, 118]), '', 1],
   'pulse-squat': [p([106, 64], [79, 99], [145, 62], [100, 118]), p([106, 55], [82, 91], [146, 52], [100, 118]), '', 0],
-  'curtsy-lunge': [front([100, 24], [100, 68], [92, 58], [93, 118]), front([98, 46], [100, 90], [94, 74], [94, 118], { foot2: [70, 114] }), '', 1],
+  'curtsy-lunge': [front([100, 22], [100, 66], [92, 58], [93, 118]), front([98, 46], [100, 90], [94, 74], [94, 118], { foot2: [70, 114] }), '', 1],
   'walking-lunge': [p([88, 23], [88, 67], [92, 62], [88, 118], { foot2: [84, 118] }), p([100, 52], [99, 96], [108, 90], [124, 118], { foot2: [66, 117] }), '', 1],
   'lateral-lunge': [front([100, 26], [100, 70], [94, 54], [80, 118]), front([92, 52], [82, 94], [92, 78], [72, 118], { foot2: [128, 118], hand2: [98, 78] }), '', 1],
-  'step-up': [p([96, 26], [88, 69], [104, 62], [114, 92], { foot2: [82, 118] }), p([114, -2], [112, 42], [116, 37], [114, 92], { foot2: [118, 92] }), box(100, 144, 96), 0],
+  'step-up': [p([96, 26], [88, 69], [104, 62], [114, 92], { foot2: [82, 118], over: 16 }), p([114, -2], [112, 42], [116, 37], [114, 92], { foot2: [118, 92] }), box(100, 144, 96), 0],
   'single-bridge': [p([62, 115], [106, 116], [98, 119], [132, 118], { head: [-14, -2], foot2: [148, 88] }), p([62, 115], [103, 98], [98, 119], [132, 118], { head: [-14, -2], foot2: [146, 70] }), '', 1],
   'single-calf': [p([100, 23], [100, 67], [128, 50], [100, 118], { foot2: [84, 98], hand2: [104, 62] }), p([102, 15], [102, 59], [128, 44], [102, 110], { toe: 1, foot2: [86, 90], hand2: [106, 54] }), wall(130), 1],
   'single-deadlift': [p([100, 23], [100, 67], [104, 62], [100, 118], { foot2: [92, 118], head: [1, -14] }), p([134, 56], [94, 70], [134, 96], [100, 118], { foot2: [44, 62], head: [13, -2] }), '', 1],
@@ -135,10 +136,10 @@ export const POSES = {
   'up-down-plank': [line([146, 97], [54, 117], [167, 117]), line([146, 82], [58, 117], [150, 120]), '', 0],
   'toe-touch': [p([70, 114], [114, 115], [92, 80], [118, 64], { kb: 0, head: [-14, -2] }), p([78, 98], [114, 115], [108, 74], [118, 64], { head: [-7, -12], bow: 5 }), '', 1],
   'hollow-rock': [p([72, 110], [114, 114], [36, 104], [160, 90], { kb: 0, head: [-12, -5], bow: 3 }), p([75, 95], [114, 115], [42, 73], [165, 108], { head: [-9, -10], bow: 3 }), '', 0],
-  'bird-dog': [quad({ foot2: [62, 118] }), quad({ hand: [166, 80], foot2: [34, 88] }), '', 1],
+  'bird-dog': [quad({ hand2: [128, 120], foot2: [62, 118] }), quad({ hand: [166, 80], hand2: [128, 120], foot2: [34, 88] }), '', 1],
   'dragon-negative': [p([70, 112], [92, 74], [40, 110], [118, 29], { kb: 0, head: [-14, -1] }), p([70, 113], [113, 104], [40, 110], [163, 93], { head: [-14, -1] }), box(12, 40, 96), 1],
 
-  'jumping-jack': [front([100, 24], [100, 68], [86, 62], [96, 118], { fast: 1100, arc: 1 }), front([100, 26], [100, 70], [80, -10], [78, 118]), '', 1],
+  'jumping-jack': [front([100, 22], [100, 66], [86, 62], [96, 118], { fast: 1100, arc: 1 }), front([100, 26], [100, 70], [80, -10], [78, 118]), '', 1],
   'high-knees': [p([102, 23], [100, 67], [84, 52], [122, 90], { foot2: [98, 118], hand2: [124, 36], eb: 1, fast: 800 }), p([102, 23], [100, 67], [124, 36], [98, 118], { foot2: [122, 90], hand2: [84, 52], eb: 1 }), '', 0],
   'butt-kick': [p([104, 23], [100, 67], [84, 50], [76, 82], { foot2: [100, 118], hand2: [124, 38], eb: 1, fast: 800 }), p([104, 23], [100, 67], [124, 38], [100, 118], { foot2: [76, 82], hand2: [84, 50], eb: 1 }), '', 0],
   burpee: [p([100, 12], [100, 56], [108, -26], [100, 106], { fast: 4200 }), { ...up, kb: -1 }, '', 1, crouch],
@@ -161,5 +162,5 @@ export const POSES = {
   'deep-squat': [p([102, 63], [82, 102], [120, 84], [102, 118], { fast: 5200 }), p([100, 60], [83, 101], [119, 82], [102, 118]), '', 0],
   'doorway-stretch': [p([98, 24], [99, 68], [87, 2], [100, 118], { eb: 1, hand2: [102, 62], fast: 5200 }), p([112, 26], [106, 69], [87, 4], [118, 118], { eb: 1, hand2: [112, 64], foot2: [86, 118] }), wall(76, 7, -30), 1],
   'figure-four': [p([62, 115], [106, 114], [98, 98], [120, 88], { foot2: [132, 106], head: [-14, -2], fast: 5200 }), p([62, 115], [105, 113], [100, 88], [108, 80], { foot2: [126, 84], head: [-14, -2] }), '', 1],
-  'thoracic-rotation': [quad({ hand: [112, 114], head: [13, 5], fast: 5200 }), quad({ hand: [130, 44], head: [11, -9] }), '', 1],
+  'thoracic-rotation': [quad({ hand: [112, 114], hand2: [128, 120], head: [13, 5], fast: 5200 }), quad({ hand: [130, 44], hand2: [128, 120], head: [11, -9] }), '', 1],
 };
