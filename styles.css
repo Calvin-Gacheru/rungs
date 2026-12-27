@@ -116,8 +116,8 @@ input[type=checkbox].sw{appearance:none;width:56px;height:32px;border-radius:16p
 dialog{border:0;border-radius:16px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:88dvh;background:var(--sheet);border:1px solid var(--line);color:var(--ink);overflow:auto}dialog::backdrop{background:#000c}
 dialog form{display:grid;gap:16px}.ed{display:grid;gap:8px;border-top:2px solid var(--line);padding-top:12px}.ed input{width:76px}
 label.f{display:grid;gap:6px;font-weight:700}label.f>*{font-weight:400;width:100%}
-#toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(88px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 16px;display:none;align-items:center;gap:14px;z-index:8;min-height:48px;width:max-content;max-width:calc(100vw - 24px);font-weight:600}
-#toast.on{display:flex}#toast button{color:inherit}
+#toast{position:fixed;left:50%;translate:-50% 0;top:calc(10px + env(safe-area-inset-top));background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 16px;display:none;align-items:center;gap:14px;z-index:8;min-height:48px;width:max-content;max-width:calc(100vw - 24px);font-weight:600}
+#toast.on{display:flex}@media(prefers-reduced-motion:no-preference){#toast.on{animation:drop .22s ease-out}}@keyframes drop{from{opacity:0;transform:translateY(-14px)}}#toast button{color:inherit}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* exercise search and muscles */
@@ -262,3 +262,5 @@ input[type=datetime-local]{min-height:46px;border:2px solid var(--line);border-r
 @media(max-width:759px){.trial .row .f{flex:none}.trial .row .btn{flex:1;min-width:0;font-size:14px;padding-inline:8px}}
 @media(max-width:374px){.trial .row{flex-wrap:wrap}}
 @media(max-width:759px){.day{min-height:calc(100dvh - 64px - env(safe-area-inset-bottom));display:grid}.day:not(:last-child){min-height:calc(100dvh - 116px - env(safe-area-inset-bottom))}.day>.wrap{display:flex;flex-direction:column;width:100%}.day .hero{flex:1;grid-template-rows:auto minmax(120px,1fr) auto}.day .hero .fig{height:0;min-height:100%;max-height:none}body:has(.day){padding-bottom:calc(64px + env(safe-area-inset-bottom))}.day+.wrap>.more-opts:first-child>summary{border-top:0}}
+.day .date button{border:0;background:none;color:inherit;font:inherit;display:flex;align-items:center;gap:6px;min-height:44px;padding:0}.day .date button svg{width:18px;height:18px;rotate:90deg}.day .date button[aria-expanded=true] svg{rotate:-90deg}
+@media(max-width:759px){.day .hero{grid-template-rows:minmax(120px,1fr) auto auto;row-gap:16px}.day .hero .fig{order:-1}}
