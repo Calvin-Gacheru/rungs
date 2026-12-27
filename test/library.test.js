@@ -28,5 +28,9 @@ test('plans only use kit the person has, even with none at all', () => {
 });
 test('every script is saved for offline use', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const f of readdirSync(new URL('../js', import.meta.url))) assert.ok(sw.includes(`'js/${f}'`), f);
+  for (const f of readdirSync(new URL('../js', import.meta.url))) assert.ok(sw.includes(`'js/${f}'`) || sw.includes(`'js/${f}?v=`), f);
+});
+test('the lock and account files use one version number everywhere', async () => {
+  const { readFileSync } = await import('node:fs'), all = ['index.html', 'js/lock.js', 'sw.js'].flatMap(f => [...readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').matchAll(/(?:account|lock)\.js\?v=(\d+)/g)].map(m => m[1]));
+  assert.equal(all.length, 5); assert.equal(new Set(all).size, 1);
 });
