@@ -5,6 +5,7 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Five ladders:** push-ups, pull-ups, rows (for when you have no bar), squats and abs. 47 exercises in all, each with an animated figure, instructions and the mistake to watch for.
 - **Workouts:** full body, push, pull, legs or abs, in 15, 30 or 45 minutes. Swap any exercise.
 - **Progress:** training calendar, weekly streak, best-set charts and editable history.
+- **Daily review and weekly summary:** push-ups, pull-ups, squats and abs done, against weekly goals. Send it to yourself, or add an evening reminder to Google Calendar.
 - **Offline:** works without a connection and installs to your phone's home screen.
 - **Private:** no account and no server. Workouts stay in your browser; use Settings to download or restore a backup.
 
@@ -24,7 +25,8 @@ In the GitHub repo: **Settings > Pages > Deploy from a branch > main, / (root) >
 ## How the training rules work
 
 - Work at the hardest version you can do for three sets inside its rep range.
-- Each target is your weakest set last time plus one rep (or five seconds).
+- Targets rise once a week: about 10% on last week's weakest set, and at least one rep (or five seconds). At the top of the range you get an extra set until you move up.
+- Weekly goals are 10% above the week before. They repeat after a missed week, and drop to 70% when you move up a rung.
 - Three sets at the top of the range means you're ready for the next rung.
 - Up to three training days a week suggests full body. Four or more rotates push, pull and legs.
 

@@ -47,7 +47,7 @@ function today() {
     <div><h1>${act ? 'Workout in progress' : `${L.FOCUS[plan.focus]}, about ${L.estimate(plan)} minutes`}</h1>
       <p style="margin-top:10px">${act ? `You’ve logged ${plural(act.log.length, 'set')}. Pick up where you left off.` : did ? 'You’ve already trained today. Rest is fine too.' : `${plural(done, 'day')} trained this week, out of a goal of ${goal}.`}</p>
       <button class="btn go" data-do="${act ? 'resume' : 'start'}">${act ? 'Resume workout' : 'Start workout'}</button>
-      ${act ? '<button class="link" data-do="discard">Discard it</button>' : ''}</div>
+      ${act ? '<button class="link" data-do="discard">Discard it</button>' : '<a class="link" style="display:inline-block;margin-left:12px" href="#review">Daily review</a>'}</div>
     ${figure(plan.items[0].id, { move: true, label: BY_ID[plan.items[0].id].name })}
   </div></section>
   ${act ? '' : `<div class="wrap"><form class="sec opts" id="opts">
@@ -185,7 +185,7 @@ function finish() {
     <dl class="stats" style="padding-bottom:0"><div><dt>minutes</dt><dd class="big">${Math.max(1, Math.round((end - a.start) / 6e4))}</dd></div><div><dt>sets</dt><dd class="big">${a.log.length}</dd></div><div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div></dl></div></section>
   <div class="wrap">${ups.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${ups.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">You hit the top of the range on every set of ${o.name.toLowerCase()}.</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : ''}
   <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note (optional)<textarea id="note" rows="2" maxlength="500" placeholder="How did it feel?"></textarea></label>
-  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#progress">See progress</a></div></section></div>`;
+  <div class="row" style="margin-top:18px"><a class="btn solid" style="text-decoration:none" href="#today">Done</a><a class="btn" style="text-decoration:none;color:inherit" href="#review">See today’s review</a></div></section></div>`;
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
   scrollTo(0, 0);
 }
@@ -201,7 +201,7 @@ function progress() {
   const used = EXERCISES.filter(e => ss.some(x => x.ex.some(y => y.id === e.id)));
   if (!used.some(e => e.id === chartId)) chartId = [...used].sort((a, b) => ss.filter(x => x.ex.some(y => y.id === b.id)).length - ss.filter(x => x.ex.some(y => y.id === a.id)).length)[0]?.id;
   main.innerHTML = `<section class="court"><div class="wrap"><h1 style="padding-top:28px">Progress</h1><dl class="stats">
-    <div><dt>of ${goalText(s.goal)} this week</dt><dd class="big">${L.daysIn(ss, wk, now + 1)}</dd></div><div><dt>weeks on goal in a row</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts in total</dt><dd class="big">${ss.length}</dd></div></dl></div></section>
+    <div><dt>of ${goalText(s.goal)} this week</dt><dd class="big">${L.daysIn(ss, wk, now + 1)}</dd></div><div><dt>weeks on goal in a row</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts in total</dt><dd class="big">${ss.length}</dd></div></dl><p style="padding-bottom:24px"><a class="btn" style="display:inline-block;text-decoration:none" href="#review">Daily review and weekly summary</a></p></div></section>
   <div class="wrap"><section class="sec two"><div><h2 style="margin-bottom:14px">Last 16 weeks</h2><div class="cal" role="img" aria-label="${on.size} training days recorded">${cells}</div></div>
     <div><h2 style="margin-bottom:8px">Your ladders</h2><ul class="climb">${L.activeGroups(s).map(g => { const lad = L.fullLadder(g), c = L.current(g, st().levels, s), i = lad.indexOf(c); return `<li><div class="head"><h3><a href="#moves-${g}" style="color:inherit">${GROUPS[g].name}</a></h3><span class="small">${c.name}, ${i + 1} of ${lad.length}</span></div><div class="track">${lad.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></li>`; }).join('')}</ul></div></section>
   ${used.length ? `<section class="sec" style="padding-top:0"><div class="head"><h2>Best set per workout</h2><select id="which" aria-label="Exercise">${used.map(e => `<option value="${e.id}" ${e.id === chartId ? 'selected' : ''}>${e.name}</option>`).join('')}</select></div><svg class="chart" id="chart"></svg></section>` : ''}
@@ -254,6 +254,41 @@ function editor(id) {
 const toastIn = m => { let p = $('#ed .err'); if (!p) { p = document.createElement('p'); p.className = 'err'; p.setAttribute('role', 'alert'); p.style.color = 'var(--bad)'; $('#ed').append(p); } p.textContent = m; };
 const guess = ex => { const g = new Set(ex.map(e => (BY_ID[e.id].group === 'row' ? 'pull' : BY_ID[e.id].group))); return g.size === 1 ? [...g][0] : 'full'; };
 
+/* ---------- daily review and weekly summary ---------- */
+let back = 0; // weeks before this one
+const amount = a => [a.reps && plural(a.reps, 'rep'), a.secs && `${a.secs} s held`].filter(Boolean).join(', ');
+function reviewText() {
+  const now = Date.now(), day = new Date(now).setHours(0, 0, 0, 0), wk = L.weekStart(now), t = L.totals(st().sessions, day, now + 1), w = L.totals(st().sessions, wk, now + 1), g = L.goals(st().sessions, wk, st().levels);
+  const list = (x, goal) => Object.entries(L.AREAS).filter(([k]) => x[k].sets || (goal && (goal[k].reps || goal[k].secs))).map(([k, n]) => `${n}: ${amount(x[k]) || 'none yet'}${goal && amount(goal[k]) ? ` (goal ${amount(goal[k])})` : ''}`).join('\n');
+  return `Rungs review, ${niceDay(now)}\n\nToday\n${list(t) || 'No workout logged'}\n\nThis week\n${list(w, g) || 'Nothing logged yet'}`;
+}
+function review() {
+  const ss = st().sessions, now = Date.now(), day = new Date(now).setHours(0, 0, 0, 0), todays = ss.filter(x => x.start >= day), t = L.totals(ss, day, now + 1);
+  const cur = L.weekStart(now), wk = L.shiftWeek(cur, -back), end = L.shiftWeek(wk, 1), w = L.totals(ss, wk, end), prev = L.totals(ss, L.shiftWeek(wk, -1), wk);
+  const g = L.goals(ss, wk, back ? null : st().levels), trained = Object.values(w).some(a => a.sets);
+  const next = !back && new Date(now).getDay() === 0 && trained ? L.goals(ss, end, st().levels) : null;
+  const first = ss.length ? L.weekStart(ss[0].start) : cur, last = new Date(end); last.setDate(last.getDate() - 1);
+  const mins = todays.reduce((m, x) => m + Math.round((x.end - x.start) / 6e4), 0);
+  main.innerHTML = `<section class="court">${LINES}<div class="wrap" style="padding-block:28px"><h1>Today’s review</h1>
+    <p style="margin-top:8px">${niceDay(now)}. ${todays.length ? `You trained${mins ? ` for ${plural(mins, 'minute')}` : ''}.` : 'No workout logged today. A rest day counts too.'}</p>
+    <dl class="stats four">${Object.entries(L.AREAS).map(([k, n]) => `<div><dt>${n}</dt><dd class="big">${t[k].reps || (t[k].secs ? `${t[k].secs}<small> s</small>` : 0)}</dd></div>`).join('')}</dl>
+    <button class="btn" data-do="share">Send this review</button></div></section>
+  <div class="wrap"><section class="sec"><div class="head"><h2>${back ? (back === 1 ? 'Last week' : 'Week') : 'This week'}</h2><div class="row"><button class="btn" data-do="wkback" ${wk <= first ? 'disabled' : ''}>Earlier</button><button class="btn" data-do="wknext" ${back ? '' : 'disabled'}>Later</button></div></div>
+    <p class="soft">${niceDay(wk)} to ${niceDay(last)}, ${plural(L.daysIn(ss, wk, end), 'day')} trained</p>
+    <ul class="climb" style="margin-top:12px">${Object.entries(L.AREAS).map(([k, n]) => {
+      const a = w[k], q = g?.[k], u = q ? (q.reps ? 'reps' : 'secs') : null, pct = q?.[u] ? Math.min(100, Math.round((a[u] / q[u]) * 100)) : 0, d = a.reps - prev[k].reps;
+      return `<li><div class="head"><h3>${n}</h3><b class="num">${amount(a) || '0 reps'}</b></div>${q?.[u] ? `<div class="meter" role="img" aria-label="${pct}% of goal"><i style="width:${pct}%"></i></div><p class="soft small">${a[u] >= q[u] ? 'Goal reached' : 'Goal'}: ${amount({ [u]: q[u] })}${q.moved ? '. Lower this week because you moved up a rung' : ''}${back && prev[k].reps && d ? `. ${Math.abs(d)} ${d > 0 ? 'more' : 'fewer'} reps than the week before` : ''}</p>` : ''}</li>`; }).join('')}</ul>
+    ${g ? '' : '<p class="soft">Your first week sets the starting point. Goals begin the week after.</p>'}</section>
+  ${next ? `<section class="sec" style="padding-top:0"><h2>Next week’s goals</h2><p class="soft">About 10% more than this week.</p><ul class="log" style="margin-top:8px"><li><ul>${Object.entries(L.AREAS).filter(([k]) => amount(next[k])).map(([k, n]) => `<li><span>${n}</span><b>${amount(next[k])}</b></li>`).join('')}</ul></li></ul></section>` : ''}
+  <section class="sec" style="padding-top:0"><h2>Evening reminder</h2><p style="max-width:60ch">Add a daily event to Google Calendar. It notifies you each evening with a link to this page.</p>
+    <div class="row" style="margin-top:14px"><label for="at">Time</label><input type="time" id="at" value="20:00"><a class="btn" id="cal" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Add to Google Calendar</a></div></section></div>`;
+  const link = () => {
+    const d = L.dayKey(now).replaceAll('-', ''), [h, m] = ($('#at').value || '20:00').split(':').map(Number), at = n => `${d}T${String(Math.floor(n / 60)).padStart(2, '0')}${String(n % 60).padStart(2, '0')}00`, s = Math.min(h * 60 + m, 1429);
+    $('#cal').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Rungs: daily workout review', details: `Open your review: ${location.href.split('#')[0]}#review`, dates: `${at(s)}/${at(s + 10)}`, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone, recur: 'RRULE:FREQ=DAILY' });
+  };
+  $('#at').oninput = link; link();
+}
+
 /* ---------- settings ---------- */
 function settings() {
   const s = cfg();
@@ -292,6 +327,11 @@ const act = {
   undo: () => { const a = st().active, l = a.log.pop(); a.phase = 'set'; a.value = l?.n; save(); player(); },
   tune: b => { const a = st().active, it = a.items[curStep(a).i]; it.id = b.dataset.id; it.target = L.target(it.id, st().sessions); delete a.value; save(); player(); },
   end: () => confirmBox('Finish here?', 'The sets you’ve done will be saved.', 'Finish', finish),
+  wkback: () => { back++; render(false); }, wknext: () => { back = Math.max(0, back - 1); render(false); },
+  share: async () => {
+    const text = reviewText();
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Review copied. Paste it anywhere.'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t send the review from this browser.'); }
+  },
   add: () => editor(), edit: b => editor(+b.dataset.id), older: () => { shown += 20; render(false); },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...st(), active: null }, null, 1)], { type: 'application/json' })); a.download = `rungs-backup-${L.dayKey(Date.now())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   import: () => $('#file').click(),
@@ -309,9 +349,11 @@ function render(top = true) {
   else if (sec === 'moves') { const g = h.slice(6); if (GROUPS[g]) tab = g; moves(); }
   else if (h === 'workout') player();
   else if (h === 'progress') progress();
+  else if (h === 'review') { if (top) back = 0; review(); }
   else if (h === 'settings') settings();
   else { sec = 'today'; today(); }
   if (sec === 'move') sec = 'moves';
+  if (sec === 'review') sec = 'progress';
   $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['moves', 'Exercises'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   if (top) scrollTo(0, 0);
   animate();
