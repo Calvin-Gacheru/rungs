@@ -1,6 +1,6 @@
 // Timed workouts, with no DOM code. Everything runs on timestamps, so a sleeping phone can't upset a timer.
 import { BY_ID } from './exercises.js';
-import { usable } from './logic.js';
+import { usable, order, aim } from './logic.js';
 
 export const MODES = {
   sets: { name: 'Sets and reps' },
@@ -69,3 +69,27 @@ export function results(a, s) {
 }
 // Time actually spent, without pauses, in ms.
 export const spent = (a, now) => Math.max(6e4, at(a, now) - a.start - (a.idle || 0));
+// What to announce while the app is asleep: [{ in: ms from now, title, body }]. Nothing while paused or during an open-ended set.
+export function cues(a, s, now) {
+  if (!a || a.pausedAt) return [];
+  const some = (n, e) => `${n} ${e.hold ? 'seconds' : 'reps'}`;
+  if (a.stage === 'main' && a.mode === 'sets') {
+    const k = order(a.items, a.own)[a.log.length]; if (a.phase !== 'rest' || !k) return [];
+    const it = a.items[k.i], e = BY_ID[it.id]; return a.until < now ? [] : [{ in: a.until - now, title: 'Rest over', body: `${e.name}, set ${k.s + 1} of ${it.sets}. Aim for ${some(aim(it, k.s), e)}.` }];
+  }
+  if (!a.clock || !['warm', 'main', 'cool'].includes(a.stage)) return [];
+  const segs = timeline(a, s), items = a.stage === 'main' ? a.items : guide(a.stage, s), out = []; let t = a.clock.end;
+  for (let i = a.clock.i + 1; i < segs.length; t += segs[i++].dur * 1000) {
+    const g = segs[i], it = items[g.i], e = BY_ID[it.id]; if (t < now || g.k === 'ready') continue;
+    out.push({ in: t - now, ...(g.k === 'work' ? { title: e.name, body: a.stage === 'main' && a.mode === 'emom' ? `Minute ${g.r + 1} of ${a.spec.minutes}: ${some(it.n, e)}` : `Go, ${g.dur} seconds` } : g.k === 'amrap' ? { title: 'Go', body: `As many rounds as you can in ${a.spec.minutes} minutes` } : { title: 'Rest', body: `${g.dur} seconds. Next: ${e.name}` }) });
+  }
+  if (t >= now) out.push({ in: t - now, ...{ warm: { title: 'Warm-up done', body: 'Open Rungs to start your workout.' }, main: { title: 'Time’s up', body: 'Workout done. Open Rungs to finish.' }, cool: { title: 'Cool-down done', body: 'Open Rungs to save your workout.' } }[a.stage] });
+  return out.slice(0, 100);
+}
+// After the phone closed the app: is the timer still worth following, or was the workout left?
+export function alive(a, s, now) {
+  if (!a || a.pausedAt) return false;
+  if (a.stage === 'main' && a.mode === 'sets') return a.phase === 'rest' && now < a.until + 6e5;
+  if (!a.clock || !['warm', 'main', 'cool'].includes(a.stage)) return false;
+  return now < a.clock.end + total(timeline(a, s).slice(a.clock.i + 1)) * 1000;
+}

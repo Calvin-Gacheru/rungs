@@ -14,4 +14,6 @@ export async function subscribe(getKey) {
   if (old && old.options.applicationServerKey && b64(old.options.applicationServerKey) === key) return old;
   await old?.unsubscribe(); return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un64(key) });
 }
+// Workout alerts have done their job once the app is back on screen.
+export async function clearAlerts() { try { const r = await navigator.serviceWorker.getRegistration(); for (const n of await r.getNotifications()) if (n.tag?.startsWith('timer')) n.close(); } catch {} }
 export const address = s => ({ endpoint: s.endpoint, p256dh: b64(s.getKey('p256dh')), auth: b64(s.getKey('auth')) });

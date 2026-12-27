@@ -14,8 +14,9 @@ async function keys() {
   const got = await db.rpc('push_keys', { fresh: null }); if (got.error) throw got.error; if (got.data) return got.data;
   const made = await db.rpc('push_keys', { fresh: await newKeys() }); if (made.error) throw made.error; return made.data;
 }
-async function tell(userId: string, msg: Record<string, string>) {
-  const { data: subs, error } = await db.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', userId); if (error) throw error;
+async function tell(userId: string, msg: Record<string, string>, only = '') {
+  let q = db.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', userId); if (only) q = q.eq('endpoint', only);
+  const { data: subs, error } = await q; if (error) throw error;
   const k = await keys(); let sent = 0;
   for (const s of subs) {
     const code = await push(s, msg, k, SITE).catch(e => { console.error('push failed', String(e)); return 0; });
@@ -24,12 +25,26 @@ async function tell(userId: string, msg: Record<string, string>) {
   return sent;
 }
 
+// A workout alert: wait for its moment, then send it if the workout still wants it.
+async function fire(user: string, seq: number, i: number, at: number) {
+  try {
+    await new Promise(r => setTimeout(r, Math.min(20000, Math.max(0, at - Date.now()))));
+    const { data: e, error } = await db.rpc('claim_timer', { who: user, s: seq, i }); if (error) throw error;
+    if (e) await tell(user, { title: e.title, body: e.body, url: '#workout', tag: `timer-${seq}-${i}`, topic: 'timer', ttl: '60' }, e.endpoint);
+  } catch (e) { console.error('alert failed', String(e)); }
+}
+// deno-lint-ignore no-explicit-any
+const upcoming = (l: any) => (Array.isArray(l) ? l : []).slice(0, 100).filter(e => Number.isFinite(e?.in) && e.in >= 0 && e.in < 3 * 36e5).map(e => ({ at: Math.round(Date.now() + e.in), title: String(e.title).slice(0, 80), body: String(e.body).slice(0, 160) })).sort((a, b) => a.at - b.at);
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return reply(405, { error: 'method' });
-  const token = req.headers.get('x-cron-token'), jwt = req.headers.get('authorization')?.replace(/^Bearer /i, '');
+  const token = req.headers.get('x-cron-token'), body = await req.json().catch(() => null) ?? {};
+  // The token may come in the body: a page that is being put to sleep can only send the simplest kind of request.
+  const jwt = req.headers.get('authorization')?.replace(/^Bearer /i, '') || (typeof body.jwt === 'string' ? body.jwt : '');
   if (token) {
     const { data: ok } = await db.rpc('is_cron', { token }); if (ok !== true) return reply(401, { error: 'unauthorized' });
+    if (body.do === 'fire') { EdgeRuntime.waitUntil(fire(body.user, body.seq, body.i, body.at)); return reply(200, {}); }
     const { data: due, error } = await db.rpc('due_reminders'); if (error) return reply(500, { error: 'due' });
     let sent = 0;
     for (const u of due) {
@@ -46,9 +61,15 @@ Deno.serve(async req => {
   }
   const { data: { user } } = jwt ? await db.auth.getUser(jwt) : { data: { user: null } };
   if (!user) return reply(401, { error: 'unauthorized' });
-  const body = await req.json().catch(() => ({}));
   try {
     if (body.do === 'key') return reply(200, { key: (await keys()).pub });
+    if (body.do === 'timer') {
+      if (!Number.isSafeInteger(body.seq) || typeof body.endpoint !== 'string' || body.endpoint.length > 1000) return reply(400, { error: 'what' });
+      const events = upcoming(body.events), { data: taken, error } = await db.rpc('arm_timer', { who: user.id, s: body.seq, ep: body.endpoint, ev: events }); if (error) throw error;
+      // The schedule looks every five seconds, so anything sooner than that is handled from here.
+      if (taken) events.forEach((e, i) => { if (e.at < Date.now() + 12000) EdgeRuntime.waitUntil(fire(user.id, body.seq, i, e.at)); });
+      return reply(200, { ok: taken });
+    }
     if (body.do === 'test') {
       const { data: claim } = await db.from('reminders').update({ tested_at: new Date().toISOString() }).eq('user_id', user.id).or(`tested_at.is.null,tested_at.lt.${new Date(Date.now() - 15000).toISOString()}`).select('user_id');
       if (!claim?.length) return reply(429, { error: 'wait' });

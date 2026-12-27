@@ -5,6 +5,7 @@ import { BY_ID } from './exercises.js';
 import * as L from './logic.js';
 import * as T from './timers.js';
 import * as S from './store.js';
+import * as phone from './phone.js';
 import { figure, animate } from './figure.js';
 import { unlock, beep, buzz, say, hush, stayAwake } from './sound.js';
 import { confetti, shareBtn } from './party.js';
@@ -20,12 +21,24 @@ export function start(w) {
   const go = () => { hush(); st().active = { start: Date.now(), mode: 'sets', rest: cfg().rest, log: [], stage: 'intro', phase: 'set', until: 0, dur: 0, idle: 0, pausedAt: 0, ...structuredClone(w) }; save(); location.hash === '#workout' ? player() : location.hash = '#workout'; };
   if (st().active) confirmBox('Replace the workout in progress?', `${st().active.name || 'Your current workout'} isn’t finished. It will be discarded.`, 'Replace it', go); else go();
 }
-// On opening the app, a workout that was running is paused at the last moment it was on screen.
-export function wakeUp() { const a = st().active; if (!a) return; if (!a.stage) Object.assign(a, { stage: a.phase === 'warm' ? 'intro' : 'main', mode: 'sets', idle: 0, phase: a.phase === 'warm' ? 'set' : a.phase }); if (a.stage !== 'intro' && a.stage !== 'ask') T.pause(a, Math.min(Date.now(), S.seen.get() || Date.now())); save(); }
-export function stopPlayer() { clearInterval(tickT); stayAwake(false); }
+// On opening the app, a rest or a timer that is still running carries on. Anything else is paused at the last moment it was on screen.
+export function wakeUp() { const a = st().active; if (!a) return; if (!a.stage) Object.assign(a, { stage: a.phase === 'warm' ? 'intro' : 'main', mode: 'sets', idle: 0, phase: a.phase === 'warm' ? 'set' : a.phase }); if (T.alive(a, cfg(), Date.now())) history.replaceState(null, '', '#workout'); else if (a.stage !== 'intro' && a.stage !== 'ask') T.pause(a, Math.min(Date.now(), S.seen.get() || Date.now())); save(); }
+export function stopPlayer() { clearInterval(tickT); stayAwake(false); disarm(); }
+// Alerts from the server, for when the phone puts this page to sleep. A rest is booked as it starts and called off just before
+// it ends if the app is still on screen; everything else is booked on the way out. account.js does the sending.
+let armed = 0;
+const tell = events => dispatchEvent(new CustomEvent('rungs:timer', { detail: events }));
+const disarm = () => { if (armed) { armed = 0; tell([]); } };
+const arm = a => { const l = T.cues(a, cfg(), Date.now()); if (l.length) { armed = a.until || 1; tell(l); } else disarm(); };
+const resting = a => a?.stage === 'main' && a.mode === 'sets' && a.phase === 'rest' && !a.pausedAt;
 const hold = () => { const a = st().active; if (a && a.stage !== 'intro' && a.stage !== 'ask') { T.pause(a, Date.now()); save(); } hush(); };
 addEventListener('pagehide', () => { if (st().active && !st().active.pausedAt) S.seen.set(Date.now()); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#workout' && st().active && !st().active.pausedAt && document.body.classList.contains('playing')) player(); });
+document.addEventListener('visibilitychange', () => {
+  const a = st().active;
+  if (document.hidden) { if (a && !a.pausedAt && location.hash === '#workout') arm(a); return; }
+  phone.clearAlerts(); if (!resting(a) || a.until - Date.now() < 5000) disarm();
+  if (location.hash === '#workout' && st().active && !st().active.pausedAt && document.body.classList.contains('playing')) player();
+});
 
 const bar = (n, all, label) => `<div class="bar" role="img" aria-label="${label}">${all > 24 ? `<i class="fill"><b style="width:${(n / all) * 100}%"></b></i>` : Array.from({ length: all }, (_, i) => `<i class="${i < n ? 'd' : i === n ? 'c' : ''}"></i>`).join('')}</div>`;
 const page = (top, body) => { main.innerHTML = `<section class="court"><div class="wrap play"><div class="top"><button class="icon" style="color:#fff" data-do="leave" aria-label="Pause and leave">${icon('close')}</button>${top}</div><div class="stage">${body}</div></div></section>`; animate(); };
@@ -35,6 +48,7 @@ export function player() {
   const a = st().active; clearInterval(tickT);
   if (!a) { if (!$('#feel')) location.replace('#today'); return; }
   document.body.classList.add('playing'); lastSec = null; S.seen.set(Date.now());
+  if (resting(a)) { if (armed !== a.until && a.until - Date.now() > 5000) arm(a); } else if (!document.hidden) disarm();
   if (a.stage === 'intro') return intro(a);
   if (a.stage === 'ask') return askCool(a);
   stayAwake(true);
@@ -47,7 +61,8 @@ const useGuide = a => cfg().guide && a.focus !== 'mobility';
 function intro(a) {
   page('', `<div><h1>${esc(a.name || 'Workout')}</h1><p style="margin-top:8px">${about(a)}</p></div>
     <ul class="warm">${a.items.map(it => `<li><b>${BY_ID[it.id].name}</b><span>${dose(a, it)}</span></li>`).join('')}</ul>
-    ${useGuide(a) ? '<button class="btn go" data-do="warm">Start with warm-up</button><button class="btn" data-do="begin">Skip warm-up</button>' : '<button class="btn go" data-do="begin">Start</button>'}`);
+    ${useGuide(a) ? '<button class="btn go" data-do="warm">Start with warm-up</button><button class="btn" data-do="begin">Skip warm-up</button>' : '<button class="btn go" data-do="begin">Start</button>'}<div id="away"></div>`);
+  if (phone.able() && matchMedia('(pointer:coarse)').matches) phone.current().then(on => { if (!on && $('#away')) $('#away').innerHTML = '<button class="link" data-do="alerts">Alert me when I switch apps</button>'; }).catch(() => {});
 }
 function askCool(a) {
   page('', `<h1>Cool down?</h1><p>Five minutes of easy stretches</p><button class="btn go" data-do="cool">Start cool-down</button><button class="btn" data-do="finish">Save workout</button>`);
@@ -127,6 +142,7 @@ function setsView(a) {
 }
 function tickRest(a) {
   S.seen.set(Date.now()); const s = Math.ceil((a.until - Date.now()) / 1000);
+  if (s <= 4 && !document.hidden) disarm();
   if (s <= 0) { clearInterval(tickT); beep(1180, .4); buzz(300); a.phase = 'set'; save(); return player(); }
   if (!$('#clock')) return clearInterval(tickT);
   $('#clock').textContent = clockText(s); $('#drain').style.width = Math.min(100, (s / a.dur) * 100) + '%';
@@ -178,6 +194,7 @@ const A = () => st().active, now = () => Date.now();
 const bump = d => { const a = A(); a.value = Math.max(0, a.value + d); $('#val').textContent = $('#lv').textContent = a.value; save(); };
 Object.assign(act, {
   warm: () => { unlock(); A().start = now(); enter(A(), 'warm'); }, begin: () => { unlock(); A().start = now(); enter(A(), 'main'); }, cool: () => { unlock(); enter(A(), 'cool'); }, finish: () => finish(),
+  alerts: b => { b.disabled = true; dispatchEvent(new CustomEvent('rungs:alerts', { detail: (ok, why) => { b.disabled = false; toast(ok ? 'Alerts are on' : why); if (ok) b.remove(); } })); },
   leave: () => { hold(); location.hash = '#today'; }, pause: () => { hold(); player(); },
   unpause: () => { unlock(); T.resume(A(), now()); save(); player(); }, resume: () => { unlock(); T.resume(A(), now()); save(); location.hash = '#workout'; },
   next: () => { const a = A(), over = T.skip(a, T.timeline(a, cfg()), now()); save(); over ? stageDone(a) : player(); },
@@ -188,7 +205,7 @@ Object.assign(act, {
   plus: () => bump(1), less: () => bump(-1), log: () => logSet(A().value),
   hold: () => { const a = A(); unlock(); a.phase = 'hold'; a.until = now(); save(); player(); },
   stophold: () => { const a = A(), n = Math.floor((now() - a.until) / 1000); a.phase = 'set'; if (n < 1) { save(); return player(); } logSet(n); },
-  more: () => { const a = A(); a.until += 15000; a.dur += 15; save(); tickRest(a); }, skip: () => { unlock(); A().phase = 'set'; save(); player(); },
+  more: () => { const a = A(); a.until += 15000; a.dur += 15; save(); arm(a); tickRest(a); }, skip: () => { unlock(); A().phase = 'set'; save(); player(); },
   undo: () => { const a = A(), l = a.log.pop(); a.phase = 'set'; a.value = l?.n; save(); player(); },
   tune: b => { const a = A(), it = a.items[curStep(a).i]; it.id = b.dataset.id; delete it.per; it.target = L.target(it.id, st().sessions); delete a.value; spoke = null; save(); player(); },
   end: () => confirmBox('Finish here?', 'Your sets so far will be saved.', 'Finish', finish),
