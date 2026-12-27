@@ -60,7 +60,8 @@ export function setSwap(swaps, from, to) { const s = { ...swaps }; if (to === fr
 const LOUD = ['jump-squat', 'skater-jump', 'jumping-lunge', 'mountain-climber'], isCardio = e => e.group === 'cardio' || LOUD.includes(e.id);
 // What could stand in for an exercise: the closest few that are easier, about the same, and harder. The day's main lift only trades with its own kind.
 export function options(id, c, { avoid = [], main: lead = false, cardio = false } = {}) {
-  const e = BY_ID[id], l = Object.values(BY_ID).filter(x => x.id !== id && !avoid.includes(x.id) && !['mobility', 'cardio'].includes(cardio ? '' : x.group) && x.id !== 'scap-pull' && (cardio ? isCardio(x) : AREA[x.group] === AREA[e.group]) && (usable(x, c.settings) || x.id === 'skipping') && swapped(x.id, c.swaps) === x.id
+  const e = BY_ID[id]; cardio ||= e.group === 'cardio';
+  const l = Object.values(BY_ID).filter(x => x.id !== id && !avoid.includes(x.id) && !['mobility', 'cardio'].includes(cardio ? '' : x.group) && x.id !== 'scap-pull' && (cardio ? isCardio(x) : AREA[x.group] === AREA[e.group]) && (usable(x, c.settings) || x.id === 'skipping') && swapped(x.id, c.swaps) === x.id
     && (!lead || x.group === e.group && !x.side && !x.hold && x.level <= e.level && (e.group !== 'legs' || /squat/.test(x.id))));
   const score = x => 2 * x.main.filter(m => e.main.includes(m)).length + (x.group === e.group ? 2 : 0) + (x.hold === e.hold ? 1 : 0) - Math.abs(x.level - e.level);
   const same = l.filter(x => cardio || x.main.some(m => e.main.includes(m))), near = (same.length ? same : l).sort((a, b) => score(b) - score(a));
@@ -152,11 +153,30 @@ function finisher(w, ids, c, now) {
   if (items.length) w.cardio = { items, spec: { rounds: 2, work: 30 + up, rest: 30 - up, roundRest: 45, ready: 20 } };
 }
 export const cardioMinutes = w => (w.cardio ? Math.round(w.cardio.spec.rounds * w.cardio.items.length * (w.cardio.spec.work + w.cardio.spec.rest) / 60) : 0);
-// Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Core on the five core days.
+// Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Each one has legs, a push, a
+// pull or back exercise and core. `exercise:lift*share` is sized from a main lift, `exercise:number` is fixed.
+const DAWN = [
+  ['First light', 'reverse-lunge:squat*.25 wide-pushup:push*.6 superman-hold:30 plank:30'],
+  ['Daybreak', 'squat:squat*.5 pushup:push*.6 chinup:pull*.35 side-plank:20'],
+  ['Sunrise', 'glute-bridge:squat*.45 staggered-pushup:push*.3 pullup:pull*.35 dead-bug:8'],
+  ['Early bird', 'sumo-squat:squat*.5 pushup:push*.6 prone-y:12 bicycle-crunch:12'],
+  ['Wake-up call', 'lateral-lunge:squat*.2 hindu-pushup:push*.45 pullup:pull*.35 mountain-climber:15'],
+  ['Rise and shine', 'squat:squat*.5 pushup:push*.6 close-chinup:pull*.3 reverse-crunch:12'],
+], SUNDAY = ['Slow Sunday', 'jumping-jack:30 squat:squat*.5 pushup:push*.7 pullup:pull*.35 plank:30'];
+const EDGE = { squat: [6, 60], push: [3, 40], pull: [2, 12] };
 export function morning(c, now, d = dow(now)) {
-  const size = (k, f, min, max) => Math.min(max, Math.max(min, Math.round(most(k, c, now) * f))), item = (id, n) => ({ id, sets: 3, target: n }), big3 = (k, n) => ({ ...item(lift(k, c), n), ...lead(k, c) });
-  const was = d < 5 ? 'plank' : 'superman-hold', id = stand(was, c, new Set()), core = !id ? [] : [id === was ? item(id, 30) : { ...swapIn(id, was, c, now), sets: 3 }];
-  return { name: 'Morning workout', src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items: [big3('squat', size('squat', .5, 8, 60)), big3('push', size('push', .6, 3, 40)), big3('pull', size('pull', .35, 2, 12)), ...core], ...(!id && { out: [was] }) };
+  // Every week starts one further along, so no weekday always gets the same one. Sunday, with no evening, has its own.
+  const [name, plan] = d > 5 ? SUNDAY : DAWN[(((d + weekNo(now)) % 6) + 6) % 6], used = new Set(), items = [], out = [];
+  for (const t of plan.split(' ')) {
+    let [id, n] = t.split(':'); const [k, share] = n.split('*'), main = share && lift(k, c);
+    // Variations are for people who have the plain movement. Everyone else, and anyone without a bar, does their own version of it.
+    const plain = share && (id === plainLift(k, c) || (k === 'push' && nums(c).push < 8) || (k === 'pull' && (!c.settings.bar || nums(c).pull < 3)));
+    const reps = share && Math.min(EDGE[k][1], Math.max(EDGE[k][0], Math.round(most(k, c, now) * (plain && id !== plainLift(k, c) ? { squat: .5, push: .6, pull: .35 }[k] : share))));
+    if (plain) { used.add(main); items.push({ id: main, sets: 3, target: reps, ...lead(k, c) }); continue; }
+    const to = stand(id, c, used); if (!to) { out.push(id); continue; }
+    used.add(to); items.push(to === id ? { id, sets: 3, target: reps || +n } : { ...swapIn(to, id, c, now), sets: 3 });
+  }
+  return { name, src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items, ...(out.length && { out }) };
 }
 export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60) + cardioMinutes(w);
 // Skipping a morning takes a reason and 200 words, so that doing it is easier. Being ill or hurt takes none, but closes the evening too.

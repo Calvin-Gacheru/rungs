@@ -27,7 +27,7 @@ test('each workout can be done with what someone has, and never repeats an exerc
 });
 test('main workouts take about 40 minutes and mornings about 10', () => {
   for (let d = 0; d < 6; d++) { const m = C.minutes(C.main(me(), mon + d * D), true); assert.ok(m >= 30 && m <= 45, `${d}: ${m}`); }
-  assert.ok(C.minutes(C.morning(me(), mon)) <= 12);
+  for (let d = 0; d < 7; d++) { const m = C.minutes(C.morning(me(), mon + d * D)); assert.ok(m >= 7 && m <= (d > 5 ? 14 : 12), `${d}: ${m}`); }
 });
 test('the first week holds 600 push-ups and 600 squats, and a full year climbs to 500 in one go', () => {
   const c = me(), first = C.weekPlan(c, mon); assert.ok(first.push.reps >= 600 && first.legs.reps >= 600, `${first.push.reps} ${first.legs.reps}`);
@@ -53,6 +53,11 @@ test('only the workout for now: morning until noon, then the main one, and Sunda
 test('an excuse takes 200 real words', () => {
   assert.equal(C.words('no '.repeat(300)), 10); assert.equal(C.words('I’m tired, sir.'), 3); assert.equal(C.words(Array.from({ length: 200 }, (_, i) => `w${i}`).join(' ')), 200); assert.equal(C.words(''), 0);
   assert.equal(C.cleanSkips('x'), null); assert.deepEqual(C.cleanSkips([{ d: '2026-12-28', why: 'busy', note: 'a', z: 1 }, { d: 'x', why: 'busy' }, { d: '2026-12-28', why: 'toString' }]), [{ d: '2026-12-28', why: 'busy', note: 'a' }]);
+});
+test('every morning is different, trains push, legs and core, and moves on a day each week', () => {
+  const wk = w => [0, 1, 2, 3, 4, 5, 6].map(d => C.morning(me(), mon + (w * 7 + d) * D)), a = wk(0), b = wk(1), key = w => w.items.map(i => i.id).join();
+  assert.equal(new Set(a.map(key)).size, 7); assert.equal(new Set(a.map(w => w.name)).size, 7); assert.equal(key(b[0]), key(a[1])); assert.equal(key(b[6]), key(a[6]));
+  for (const c of Object.values(people)) for (let d = 0; d < 14; d++) { const g = C.morning(c, mon + d * D).items.map(i => BY_ID[i.id].group); assert.ok(g.includes('push') && g.includes('legs') && g.includes('abs') && g.length >= 4, g.join()); }
 });
 test('two evenings open with hard, low-rep sets and long rests, kept apart from the other sets', () => {
   const w = [1, 5].map(d => C.main(me(), mon + d * D)), ids = w.flatMap(x => x.items.filter(i => i.hard).map(i => i.id));
@@ -80,7 +85,7 @@ test('a swap holds in every workout, never doubles an exercise, and can be put b
   s = C.setSwap(s, 'l-pullup', 'l-pullup'); assert.deepEqual(s, {}); assert.equal(first({ swaps: s }).id, 'l-pullup');
   const gone = C.main(me({ swaps: { 'l-pullup': '', burpee: '' } }), tue); assert.deepEqual(gone.out, ['l-pullup', 'burpee']); assert.equal(gone.cardio.items.length, 3);
   const both = C.main(me({ swaps: { 'l-pullup': 'close-chinup' } }), tue).items.map(i => i.id); assert.equal(new Set(both).size, both.length);
-  assert.equal(C.morning(me({ swaps: { pullup: 'chinup' } }), mon).items[2].id, 'chinup'); assert.equal(C.main(me({ swaps: { pullup: 'chinup' } }), mon + 4 * D).items[0].id, 'chinup');
+  assert.ok([0, 1, 2, 3, 4, 5].some(d => C.morning(me({ swaps: { pullup: 'close-chinup' } }), mon + d * D).items.some(i => i.id === 'close-chinup' && i.was === 'pullup'))); assert.equal(C.main(me({ swaps: { pullup: 'chinup' } }), mon + 4 * D).items[0].id, 'chinup');
   assert.equal(C.swapped('a', { a: 'b', b: 'a' }), 'a'); assert.equal(C.cleanSwaps([]), null); assert.deepEqual(C.cleanSwaps({ pullup: 'nope', burpee: '', pushup: 'pushup' }), { burpee: '' });
 });
 test('every exercise in the plan has something to swap to', () => {
