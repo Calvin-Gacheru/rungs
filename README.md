@@ -7,10 +7,12 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
 - **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
 - **Kegels to end the day.** Three sets of ten, squeezing for five seconds and building to ten, with a quiet timer. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
+- **An easier week every fifth week.** Half the sets of everything, if you trained at least eight evenings in the four weeks before. It never slows the numbers down.
+- **Short on time.** The first two exercises of the evening, and it counts as the day's workout.
 - **Nothing is locked.** The morning workout is there until noon and the evening one after it. Ill or hurt? Rest the day from View and edit.
 - **View and edit.** The workout for now, and nothing ahead of it: mornings until noon, then the main one. Swap or remove any exercise that doesn't suit. The choice holds until it is put back.
-- **Numbers that climb.** Push-ups, squats and pull-ups each have a big day that grows about 5% a week towards 500 in one workout. Other exercises move up a rung once every set reaches the top of its range.
-- **Ranks:** eight, from Ground to Orbit, for push, pull, legs, core and every muscle, on a body map. They come from your best set or best workout, count harder exercises for more, never drop, and always say what reaches the next step. 500 in one workout is the top rank for push-ups, pull-ups and squats.
+- **Numbers that climb.** Push-ups, squats and pull-ups each have a big day that grows about 5% a week, up to 200 push-ups, 200 squats and 80 pull-ups in one workout. After that you add weight, because more reps mostly build endurance. Other exercises move up a rung once every set reaches the top of its range.
+- **Ranks:** eight, from Ground to Orbit, for push, pull, legs, core and every muscle, on a body map. They come from your best set or best workout, count harder exercises for more, never drop, and always say what reaches the next step.
 - **Day streak:** on Today. A rest day for being ill or hurt keeps it without adding to it.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **This week, against its goals:** push-ups, pull-ups, squats, abs and cardio on the Progress page, and by email each evening.

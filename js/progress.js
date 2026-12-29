@@ -12,7 +12,7 @@ import { rankPage, rankNews } from './rankview.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options, sheet, saveFile, toast, save, act, app, back as back_ } from './ui.js';
 
 const PAGES = { week: 'This week', goals: 'Goals', strength: 'Bests and tests', history: 'History', photos: 'Photos' };
-// The goals every copy of Rungs once started with. Ones nobody changed are left out, because Road to 500 has taken their place.
+// The goals every copy of Rungs once started with. Ones nobody changed are left out, because Big sets has taken their place.
 const goalsSet = () => st().goals.filter(g => !N.GOALS.some(o => o.id === g.id && o.ex === g.ex && o.sets === g.sets && o.n === g.n && o.by === g.by));
 // Each page shows one part at a time, so it fits a phone screen.
 const more = { goals: false, badges: false }; act.showmore = b => { more[b.dataset.k] = true; app.render(false); };

@@ -17,8 +17,8 @@ export function weekGoals(wk, now) {
     ${next ? `<details class="more-opts" style="margin-top:10px"><summary>Next week</summary><ul class="log" style="margin-top:4px"><li><ul>${entries.filter(([k]) => R.amount(next[k])).map(([k, n]) => `<li><span>${n}</span><b>${R.amount(next[k])}</b></li>`).join('')}</ul></li></ul></details>` : ''}
     ${old ? '' : '<button class="btn" style="margin-top:14px" data-do="share">Share today’s review</button>'}`;
 }
-// The three big lifts against the goal for the end of 2027, shown with the goals.
-export const road = () => `<h2>Road to ${C.GOAL}</h2><p class="soft small">Most in one workout, by the end of 2027</p><ul class="climb" style="margin-top:12px">${C.road(st().sessions).map(r => `<li><div class="head"><h3>${r.name[0].toUpperCase() + r.name.slice(1)}</h3><b class="num">${r.n} of ${C.GOAL}</b></div><div class="meter" role="img" aria-label="${r.n} of ${C.GOAL}"><i style="width:${Math.min(100, r.n / C.GOAL * 100)}%"></i></div></li>`).join('')}</ul>`;
+// The three big lifts against where they stop growing, shown with the goals.
+export const road = () => `<h2>Big sets</h2><p class="soft small">Most in one workout. At the goal, add weight instead of reps.</p><ul class="climb" style="margin-top:12px">${C.road(st().sessions).map(r => `<li><div class="head"><h3>${r.name[0].toUpperCase() + r.name.slice(1)}</h3><b class="num">${r.n} of ${r.goal}</b></div><div class="meter" role="img" aria-label="${r.n} of ${r.goal}"><i style="width:${Math.min(100, r.n / r.goal * 100)}%"></i></div></li>`).join('')}</ul>`;
 act.share = async () => {
   const text = R.text(R.build(st().sessions, st().levels, Date.now(), st().habits, st()));
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Review copied'); } } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t share from this browser.'); }

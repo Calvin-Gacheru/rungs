@@ -29,15 +29,27 @@ test('main workouts take 25 to 45 minutes with five exercises at most, and morni
   for (let d = 0; d < 6; d++) { const m = C.minutes(C.main(me(), mon + d * D), true); assert.ok(m >= 25 && m <= 45, `${d}: ${m}`); assert.ok(C.main(me(), mon + d * D).items.length <= 5); }
   for (let d = 0; d < 7; d++) { const m = C.minutes(C.morning(me(), mon + d * D)); assert.ok(m >= 7 && m <= 15, `${d}: ${m}`); }
 });
-test('the first week holds 600 push-ups and 380 reps for legs, and a full year climbs to 500 in one go', () => {
+test('the first week holds 600 push-ups and 380 reps for legs, and a full year climbs to the caps and stays there', () => {
   const c = me(), first = C.weekPlan(c, mon); assert.ok(first.push.reps >= 600 && first.legs.reps >= 380, `${first.push.reps} ${first.legs.reps}`);
-  let big = 0; for (let w = 0; w < 52; w++) { const wk = mon + w * 7 * D, v = C.volume('push', c, wk + 1); assert.ok(v > big || v === C.GOAL, `week ${w}: ${v}`); big = v; for (let d = 0; d < 7; d++) for (const [h, f] of [[6, C.morning], [18, C.main]]) { const t = wk + d * D + h * 36e5, x = f(c, t); if (x) c.sessions.push(save(x, t)); } }
-  const r = Object.fromEntries(C.road(c.sessions).map(x => [x.k, x.n])); assert.ok(r.push >= 500 && r.squat >= 500 && r.pull >= 300, JSON.stringify(r));
+  let big = 0; for (let w = 0; w < 52; w++) { const wk = mon + w * 7 * D, v = C.volume('push', c, wk + 1); assert.ok(v > big || v === C.CAP.push || C.easyWeek(c, wk + 1) || C.easyWeek(c, wk - 6 * D), `week ${w}: ${v}`); assert.ok(v >= big && v <= C.CAP.push); big = v; for (let d = 0; d < 7; d++) for (const [h, f] of [[6, C.morning], [18, C.main]]) { const t = wk + d * D + h * 36e5, x = f(c, t); if (x) c.sessions.push(save(x, t)); } }
+  const r = Object.fromEntries(C.road(c.sessions).map(x => [x.k, x.n])); assert.ok(r.push >= 200 && r.squat >= 200 && r.pull >= 80 && r.push < 260, JSON.stringify(r)); for (let d = 0; d < 6; d++) assert.ok(C.minutes(C.main(c, mon + (52 * 7 + d) * D), true) <= 55, d);
+  assert.ok(C.main(c, mon + 52 * 7 * D).items[0].load); assert.ok(!C.main(me(), mon).items[0].load);
 });
 test('the big day grows with what was done and how it felt', () => {
   const day = (feel, f, ago = 7) => C.volume('push', me({ sessions: [save(C.main(me(), mon), mon, feel, f)] }), mon + ago * D);
   assert.equal(C.volume('push', me(), mon), 80); assert.equal(day('right'), 84); assert.equal(day('easy'), 86); assert.equal(day('hard'), 80); assert.equal(day('right', undefined, 21), 68);
   const two = me({ sessions: [save(C.main(me(), mon), mon), save(C.main(me(), mon), mon + 7 * D, 'right', n => Math.round(n / 3))] }); assert.equal(C.volume('push', two, mon + 14 * D), 80); // cut short: try the same again
+});
+test('the fifth week halves the sets if the four before it were trained, and the numbers carry on after it', () => {
+  const c = me(), at = (w, d) => mon + (w * 7 + d) * D + 18 * 36e5; for (let w = 0; w < 4; w++) for (let d = 0; d < 6; d++) c.sessions.push(save(C.main(c, at(w, d)), at(w, d)));
+  assert.ok(!C.easyWeek(c, at(3, 0)) && C.easyWeek(c, at(4, 0)) && !C.easyWeek(me(), at(4, 0)));
+  const full = C.volume('push', c, at(4, 0)), w = C.main(c, at(4, 0)), sum = w => w.items.reduce((a, i) => a + i.sets, 0); assert.ok(w.easy && w.items.every(i => i.sets >= 1 && !i.max && (!i.per || i.per.length === i.sets))); assert.ok(sum(w) <= sum(C.main(c, at(3, 0))) * .65);
+  assert.ok(C.morning(c, at(4, 0)).easy); assert.equal(C.main(c, at(4, 1)).cardio.spec.rounds, 1);
+  for (let d = 0; d < 6; d++) c.sessions.push(save(C.main(c, at(4, d)), at(4, d))); assert.equal(C.volume('push', c, at(5, 0)), full); assert.ok(!C.main(c, at(5, 0)).easy);
+});
+test('a short evening is the first two exercises, counts as the day, and keeps the big set growing', () => {
+  for (let d = 0; d < 6; d++) { const w = C.main(me(), mon + d * D), q = C.quick(w); assert.deepEqual(q.items, w.items.slice(0, 2)); assert.ok(!q.cardio && q.src === w.src && C.minutes(q, true) <= 26, `${d} ${C.minutes(q, true)}`); }
+  const s = save(C.quick(C.main(me(), mon)), mon); assert.equal(C.status(me({ sessions: [s] }), mon + 19 * 36e5).next, 'kegels'); assert.equal(C.volume('push', me({ sessions: [s] }), mon + 7 * D), 84);
 });
 test('topping out a range moves up a rung, struggling moves down, and mornings change nothing', () => {
   const thu = mon + 3 * D, w = C.main(me(), thu), press = c => C.main(c, thu + 7 * D).items[0].id, at = (feel, n) => me({ sessions: [{ ...save(w, thu, feel), ex: [{ id: 'decline-pushup', sets: Array(4).fill(n) }] }] });

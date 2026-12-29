@@ -3,10 +3,10 @@
 import { cleanHabits, summary, trainedDays, isOpen, count } from './habits.js';
 const keyOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
-// The main workout, Monday to Saturday. The morning one doesn't count as done.
+// The main workout, Monday to Saturday. The morning one doesn't count as done, and a rest day for being ill or hurt is left alone.
 export function train(data, sessions, now) {
-  if (new Date(now).getDay() === 0 || sessions.some(x => x.src !== 'morning' && keyOf(x.start) === keyOf(now))) return null;
-  return { title: 'Time to train', body: 'Your workout is ready. Open Rungs and press Start.', url: '#today', tag: 'train' };
+  if (new Date(now).getDay() === 0 || sessions.some(x => x.src !== 'morning' && keyOf(x.start) === keyOf(now)) || (Array.isArray(data?.skips) && data.skips.some(x => x?.d === keyOf(now) && x.why === 'ill'))) return null;
+  return { title: 'Time to train', body: 'Your workout is ready. Short on time? Two exercises are enough.', url: '#today', tag: 'train' };
 }
 export function habits(data, sessions, now) {
   const l = cleanHabits(data).habits, k = keyOf(now), { open } = summary(l, k, trainedDays(sessions)); if (!open.length) return null;
