@@ -25,7 +25,7 @@ export function test() {
     e.preventDefault(); const f = new FormData(e.target), ex = list.map(([id]) => ({ id, sets: [Math.round(+f.get(id))], ...(id === 'squat' && { by: 'rep' }) })).filter(x => x.sets[0] > 0);
     if (!ex.length) { $('#ft .err').hidden = false; return; }
     const now = Date.now(), s = { id: now, start: now - 6e5, end: now, focus: 'full', mode: 'test', light: true, name: 'Fitness test', note: '', ex }, was = N.bests(st().sessions);
-    st().sessions = [...st().sessions, s].sort((a, b) => a.start - b.start); app.changed(); save(); location.hash = '#progress-strength';
+    st().sessions = [...st().sessions, s].sort((a, b) => a.start - b.start); app.changed(); save(); location.hash = '#progress-strength'; setTimeout(() => app.rankUp?.(s), 400);
     const best = ex.filter(x => !x.by && was.find(b => b.id === x.id)?.n < x.sets[0]).length; toast(best ? `Test saved, with ${best === 1 ? 'a new best' : `${best} new bests`}` : 'Test saved', 'Undo', () => { st().sessions = st().sessions.filter(x => x !== s); app.changed(); save(); app.render(); });
   };
 }

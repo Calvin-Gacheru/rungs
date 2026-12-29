@@ -15,6 +15,7 @@ const I = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', progress: '<path d="M4 19h16M6 15l4-5 3 3 5-7"/>', settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   habits: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
+  flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-3 0-6 2-9.500z"/>',
   swap: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', check: '<path d="M5 12l5 5 9-10"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
   star: '<path d="M12 4l2.4 5.2 5.6.7-4.1 3.9 1.1 5.600L12 16.6 7 19.400l1.1-5.600L4 9.900l5.6-.7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M8 5l11 7-11 7z"/>',
@@ -34,13 +35,13 @@ export function save() { S.save(); if (S.saveFailed) toast('This browser is bloc
 
 export const back = (h, t) => `<a class="back" href="#${h}">${icon('left')}${t}</a>`;
 export const closeBtn = () => `<button type="button" class="icon" data-do="close" aria-label="Close">${icon('close')}</button>`;
-export function sheet(title, body) { dlg.onclick = null; dlg.classList.remove('alert'); dlg.innerHTML = `<div class="head"><h2>${esc(title)}</h2>${closeBtn()}</div>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+export function sheet(title, body) { dlg.onclick = null; dlg.classList.remove('alert', 'rankup'); dlg.innerHTML = `<div class="head"><h2>${esc(title)}</h2>${closeBtn()}</div>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 export function confirmBox(title, text, yes, fn) {
   dlg.onclick = null;
   dlg.innerHTML = `<h2>${esc(title)}</h2><p style="margin:12px 0 20px">${esc(text)}</p><div class="row"><button class="btn solid" id="yes">${esc(yes)}</button><button class="btn" data-do="close">Cancel</button></div>`;
   $('#yes').onclick = () => { dlg.close(); fn(); }; dlg.classList.add('alert'); if (!dlg.open) dlg.showModal(); dlg.tabIndex = -1; dlg.focus({ preventScroll: true }); // nothing dangerous starts out selected
 }
-dlg.addEventListener('close', () => dlg.classList.remove('alert'));
+dlg.addEventListener('close', () => dlg.classList.remove('alert', 'rankup'));
 // Hands a file to the person: the share sheet on phones (iPhone web apps can't download), a download elsewhere.
 export async function saveFile(name, type, text) {
   const file = new File([text], name, { type });
