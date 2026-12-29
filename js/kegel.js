@@ -1,46 +1,55 @@
-// Kegels: how to do them, and a quiet timer. Squeeze as the ring closes, relax as it opens. Beeps only, never the voice.
+// Kegels: the list, a page for each, and a quiet timer. The circle closes as you squeeze and opens as you relax. Beeps only, never the voice.
 import * as C from './coach.js';
+import * as K from './squeezes.js';
 import { dayKey } from './logic.js';
-import { $, main, st, plural, icon, save, act, app } from './ui.js';
+import { $, main, st, plural, icon, back, save, act, app } from './ui.js';
 import { tabs } from './arena.js';
+import { figure } from './figure.js';
 import { unlock, beep, stayAwake } from './sound.js';
 
-const today = () => dayKey(Date.now()), READY = 5;
-export const ring = () => '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" class="out"/><circle cx="100" cy="100" r="46" class="in"/></svg>';
-// Every squeeze, relax and rest in order, with the second each one starts.
-export function steps(p) {
-  const l = []; let t = 0; const add = (k, d, set, rep) => { l.push({ k, t, d, set, rep }); t += d; };
-  add('ready', READY, 0, 0);
-  for (let s = 0; s < p.sets; s++) { for (let r = 0; r < p.reps; r++) { add('squeeze', p.hold, s, r); add('relax', p.hold, s, r); } if (s < p.sets - 1) add('rest', p.rest, s, p.reps); }
-  return Object.assign(l, { total: t });
-}
+const today = () => dayKey(Date.now()), days = () => st().kegels?.length || 0;
+const ring = () => '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" class="out"/><circle cx="100" cy="100" r="46" class="in"/></svg>';
 export function inRow(sessions = st().kegels) { let k = today(), n = 0; const on = new Set(sessions || []), prev = k => { const d = new Date(`${k}T12:00`); d.setDate(d.getDate() - 1); return dayKey(d.getTime()); }; if (!on.has(k)) k = prev(k); while (on.has(k)) { n++; k = prev(k); } return n; }
-
-let live = null; // { list, start, held, id, at }
+// The rhythm of an exercise as a line: up is squeezing, along is time.
+function wave(x, span = 34) {
+  const l = K.steps(x, days()).slice(1); let d = 'M0 34', t = 0; const X = v => (v / span * 120).toFixed(1);
+  for (const s of l) { if (t >= span) break; const y = (34 - s.e * 28).toFixed(1), end = Math.min(span, t + s.d), up = s.ease ? s.d : Math.min(.6, s.d); d += `L${X(Math.min(span, t + up))} ${y}L${X(end)} ${y}`; t = end; }
+  return `<svg class="wave" viewBox="-2 0 124 40" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+let live = null; // { x, list, start, held, id, at }
 export const stopKegels = () => { if (live) { clearInterval(live.id); live = null; stayAwake(false); } };
-const SAY = { ready: 'Get ready', squeeze: 'Squeeze', relax: 'Relax', rest: 'Rest' };
+const FIND = '<ol class="howto"><li><b>Find the muscle.</b> Squeeze as if you’re holding in wind and stopping your pee. The base of your penis pulls in slightly.</li><li><b>Only that muscle.</b> Keep your abs, bum and thighs loose, and keep breathing.</li><li><b>Let go fully.</b> Relaxing all the way counts as much as the squeeze.</li></ol><p class="soft small" style="margin-top:14px">Start lying down with an empty bladder. If it hurts, stop and see a doctor.</p>';
 export function kegels() {
-  const p = C.kegelPlan(st().kegels), done = st().kegels?.includes(today());
-  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Challenges</h1>${tabs('kegels')}<p class="soft">${p.sets} sets of ${p.reps}: squeeze ${p.hold} seconds, relax ${p.hold}. About ${p.minutes} minutes.${done ? ` Done today, ${plural(inRow(), 'day')} in a row.` : ''}</p>
-    <ol class="howto"><li><b>Find the muscle.</b> Squeeze as if you’re holding in wind and stopping your pee. The base of your penis pulls in slightly.</li><li><b>Only that muscle.</b> Keep your abs, bum and thighs loose, and keep breathing.</li><li><b>Let go fully.</b> Relaxing all the way counts as much as the squeeze.</li></ol>
-    <p class="soft small" style="margin-top:14px">Lie down with an empty bladder at first. Later, sit or stand. If it hurts, stop and see a doctor.</p></section>
-    <div class="finish"><button class="btn solid" data-do="kstart">Start</button></div></div>`;
+  const [d, ...rest] = K.KEGELS, done = st().kegels?.includes(today()), n = inRow();
+  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Challenges</h1>${tabs('kegels')}
+    <a class="daycard${done ? ' full' : ''}" href="#kegel-${d.id}"><div><strong>${done ? 'Done today' : d.name}</strong><p>${done ? `${plural(n, 'day')} in a row` : `${K.minutes(d, days())} minutes${n ? `, ${plural(n, 'day')} in a row` : ''}`}</p></div>${wave(d, 30)}</a>
+    <ul class="tilegrid" style="margin-top:10px">${rest.map(x => `<li><a class="tile beat" href="#kegel-${x.id}">${wave(x)}<span><b>${x.name}</b><small>${x.about}</small></span></a></li>`).join('')}</ul>
+    <details class="more-opts" style="margin-top:14px"><summary>Finding the muscle</summary>${FIND}</details></section></div>`;
+}
+export function kegel(id) {
+  const x = K.K_BY_ID[id]; if (!x) return false; const w = K.line(x, days());
+  main.innerHTML = `<div class="wrap"><section class="sec">${back('kegels', 'Kegels')}<h1 style="margin-bottom:8px">${x.name}</h1><p class="soft">${w}. About ${plural(K.minutes(x, days()), 'minute')}.</p>
+    ${x.fig ? `<div class="kfig">${figure(x.fig, { move: true, label: x.name })}</div>` : `<div class="wavebig">${wave(x)}</div>`}
+    <ul class="howto">${x.how.map(t => `<li>${t}</li>`).join('')}</ul>${id === 'daily' ? `<details class="more-opts" style="margin-top:14px"${days() ? '' : ' open'}><summary>Finding the muscle</summary>${FIND}</details>` : ''}</section>
+    <div class="finish"><button class="btn solid" data-do="kstart" data-k="${id}">Start</button></div></div>`;
+  return true;
 }
 function paint() {
   const L = live, s = ((L.held ?? Date.now()) - L.start) / 1000; if (s >= L.list.total) return finish();
-  const i = L.list.findLastIndex(x => x.t <= s), x = L.list[i], left = Math.max(1, Math.ceil(x.t + x.d - s)), f = (s - x.t) / x.d;
-  if (i !== L.at) { L.at = i; if (L.held === null) x.k === 'squeeze' ? beep(880, .18) : beep(440, .3); $('#kword').textContent = SAY[x.k]; $('.kegel').dataset.k = x.k; $('#kset').textContent = x.k === 'ready' ? `Set 1 of ${L.p.sets}` : x.k === 'rest' ? `Set ${x.set + 2} of ${L.p.sets} is next` : `Set ${x.set + 1} of ${L.p.sets}, ${x.rep + 1} of ${L.p.reps}`; }
-  $('#kleft').textContent = left; $('.kegel .in').style.transform = `scale(${x.k === 'squeeze' ? 2 - Math.min(1, f * 4) : x.k === 'relax' ? 1 + Math.min(1, f * 3) : 2})`;
+  const i = L.list.findLastIndex(x => x.t <= s), x = L.list[i], was = i ? L.list[i - 1].e : 0, b = L.list.blocks, q = b[x.set], f = Math.min(1, (s - x.t) / (x.ease ? x.d : Math.min(x.d, .8)));
+  if (i !== L.at) { L.at = i; if (L.held === null) x.e > was ? beep(880, .18) : beep(440, .25); $('#kword').textContent = x.k; $('.kegel').dataset.e = x.e;
+    $('#kset').textContent = x.rest ? (b[x.set + 1].of ? `Next: ${b[x.set + 1].reps} ${b[x.set + 1].of}` : `Set ${x.set + 2} of ${b.length} is next`) : `${q.of ? `${q.of[0].toUpperCase() + q.of.slice(1)}, ` : b.length > 1 ? `Set ${x.set + 1} of ${b.length}, ` : ''}${Math.max(0, x.rep) + 1} of ${q.reps}`; }
+  $('#kleft').textContent = Math.max(1, Math.ceil(x.t + x.d - s)); $('.kegel .in').style.transform = `scale(${2 - (was + (x.e - was) * f)})`;
 }
 function finish() {
-  stopKegels(); beep(1180, .5); st().kegels = C.cleanKegels([...(st().kegels || []), today()]); app.changed(); save(); document.body.classList.remove('playing');
-  const n = inRow(), p = C.kegelPlan(st().kegels);
-  main.innerHTML = `<div class="wrap kdone">${ring()}<h1>Kegels done</h1><p class="soft">${plural(n, 'day')} in a row.${p.hold > C.kegelPlan(st().kegels.slice(0, -1)).hold ? ` Next time, hold for ${p.hold} seconds.` : ''}</p><a class="btn go" href="#today">Done</a></div>`;
+  const x = live.x, was = K.holdFor(days()); stopKegels(); beep(1180, .5); st().kegels = C.cleanKegels([...(st().kegels || []), today()]); app.changed(); save(); document.body.classList.remove('playing');
+  const hold = K.holdFor(days());
+  main.innerHTML = `<div class="wrap kdone">${ring()}<h1>${x.name} done</h1><p class="soft">${plural(inRow(), 'day')} in a row.${hold > was ? ` Slow holds go up to ${hold} seconds.` : ''}</p><a class="btn go" href="#kegels">Done</a></div>`;
 }
 Object.assign(act, {
-  kstart: () => { unlock(); stopKegels(); const p = C.kegelPlan(st().kegels); document.body.classList.add('playing'); stayAwake(true); scrollTo(0, 0);
-    main.innerHTML = `<div class="kegel" data-k="ready"><button class="icon" data-do="kstop" aria-label="Stop">${icon('close')}</button><p class="soft num" id="kset"></p><div class="kring">${ring()}<div><b id="kword" aria-live="polite"></b><strong id="kleft"></strong></div></div><button class="btn" data-do="kpause">Pause</button></div>`;
-    live = { list: steps(p), p, start: Date.now(), held: null, at: -1 }; live.id = setInterval(() => live && paint(), 100); paint(); },
+  kstart: b => { unlock(); stopKegels(); const x = K.K_BY_ID[b.dataset.k]; document.body.classList.add('playing'); stayAwake(true); scrollTo(0, 0);
+    main.innerHTML = `<div class="kegel"><button class="icon" data-do="kstop" aria-label="Stop">${icon('close')}</button><p class="soft num" id="kset"></p><div class="kring">${ring()}<div><b id="kword" aria-live="polite"></b><strong id="kleft"></strong></div></div><button class="btn" data-do="kpause">Pause</button></div>`;
+    live = { x, list: K.steps(x, days()), start: Date.now(), held: null, at: -1 }; live.id = setInterval(() => live && paint(), 100); paint(); },
   kpause: b => { if (!live) return; if (live.held === null) { live.held = Date.now(); b.textContent = 'Resume'; } else { live.start += Date.now() - live.held; live.held = null; b.textContent = 'Pause'; } },
   kstop: () => { stopKegels(); app.render(); },
 });

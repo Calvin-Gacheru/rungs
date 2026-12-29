@@ -7,7 +7,7 @@ import { move } from './library.js';
 import { player, stopPlayer, wakeUp } from './player.js';
 import { today, session } from './today.js';
 import { challenges, challenge, news } from './arena.js';
-import { kegels, stopKegels } from './kegel.js';
+import { kegels, kegel, stopKegels } from './kegel.js';
 import { setup, settle, dropDraft, guess, SAFETY } from './setup.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { rankUp, streak } from './rankview.js';
@@ -55,6 +55,7 @@ function render(top = true) {
   else if (h === 'workout') player();
   else if (h === 'review') { progress('week', top); sec = 'progress'; }
   else if (h === 'kegels' && st().setup) { kegels(); sec = 'challenges'; }
+  else if (sec === 'kegel' && st().setup && kegel(h.slice(6))) sec = 'challenges';
   else if (sec === 'challenge' && st().setup && challenge(h.slice(10))) sec = 'challenges';
   else if (sec === 'challenges' && st().setup) challenges(h.slice(11));
   else if (h === 'session' && st().setup && session()) sec = 'today';

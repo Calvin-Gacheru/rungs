@@ -63,7 +63,6 @@ test('mornings and Sundays are for a challenge, and the main workout opens at no
 test('old skipped mornings are still read, and kegels are kept as a clean list of days', () => {
   assert.equal(C.cleanSkips('x'), null); assert.deepEqual(C.cleanSkips([{ d: '2026-12-28', why: 'busy', note: 'a', z: 1 }, { d: 'x', why: 'busy' }, { d: '2026-12-28', why: 'toString' }]), [{ d: '2026-12-28', why: 'busy', note: 'a' }]);
   assert.equal(C.cleanKegels(null), null); assert.deepEqual(C.cleanKegels(['2026-12-29', '2026-12-28', '2026-12-29', 'x', 3]), ['2026-12-28', '2026-12-29']);
-  assert.equal(C.kegelPlan(null).hold, 5); assert.equal(C.kegelPlan(Array(7)).hold, 6); assert.equal(C.kegelPlan(Array(400)).hold, 10); assert.ok(C.kegelPlan(null).minutes <= 6 && C.kegelPlan(Array(400)).minutes <= 11);
 });
 test('pairs never work the same main muscle, and no evening uses bench dips', () => {
   for (const w of [0, 4, 8]) for (let d = 0; d < 6; d++) { const l = C.main(me(), mon + (w * 7 + d) * D).items; assert.ok(l.every(i => BY_ID[i.id].group !== 'dips'));

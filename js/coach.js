@@ -170,8 +170,6 @@ export function status(c, now) {
 }
 /* ---------- kegels: kept as a list of days, apart from workouts, so they never show in totals, shared pictures or the email ---------- */
 export const cleanKegels = l => (Array.isArray(l) ? [...new Set(l.filter(d => DATE.test(d)))].sort().slice(-1000) : null);
-// Three sets of ten. Squeeze and relax for five seconds each, then a second longer after every seven days, up to ten.
-export const kegelPlan = days => { const hold = Math.min(10, 5 + Math.floor((days?.length || 0) / 7)); return { sets: 3, reps: 10, hold, rest: 20, minutes: Math.round((60 * hold + 40) / 60) }; };
 
 /* ---------- numbers to aim for ---------- */
 // The whole week as planned on its first morning, counted the same way as real workouts.
