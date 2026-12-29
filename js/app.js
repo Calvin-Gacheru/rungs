@@ -2,6 +2,7 @@ import { BY_ID, KIT, EXERCISES } from './exercises.js';
 import * as L from './logic.js';
 import * as S from './store.js';
 import { animate, clipFiles } from './figure.js';
+import { fit, count, slide } from './lively.js';
 import { move } from './library.js';
 import { player, stopPlayer, wakeUp } from './player.js';
 import { today, session } from './today.js';
@@ -65,7 +66,7 @@ function render(top = true) {
   $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['challenges', 'Challenges'], ['habits', 'Habits'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" class="n-${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   document.title = `${$('h1', main)?.textContent || 'Today'} · Rungs`;
   if (top) scrollTo(0, 0);
-  animate();
+  fit(); animate(); count(); if (top && h !== 'workout') slide(main, sec, h !== sec && !/^challenges-|^kegels$|^progress-/.test(h));
 }
 app.render = render; app.rankUp = rankUp; app.streak = () => streak().n; app.changed = () => {}; app.saved = (ses, a) => news(ses) + announce(ses, a); app.notices = () => (st().noted ? '' : `<section class="sec" style="padding-bottom:0"><div class="note"><p><strong>Before you train.</strong> ${SAFETY}</p><button class="btn" data-do="noted">Got it</button></div></section>`) + notices();
 app.dayList = l => `<ul class="log" style="margin-top:8px">${l.map(entry).join('')}</ul>`;
