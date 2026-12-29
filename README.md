@@ -3,18 +3,18 @@
 A home calisthenics app. It gives you a workout for the time and kit you have, times your rest, logs every set, and tells you when you're ready for a harder version.
 
 - **116 exercises** in ladders from easy to hard, each with a looping clip that shows the working muscles in red, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
-- **Nothing to choose.** The coach picks every workout. Evenings, Monday to Saturday, are the plan: four or five exercises in 25 to 45 minutes. Mornings are a bonus: a few pull-ups, push-ups and abs in about 13 minutes, with no legs or cardio, and everything standing before everything lying down. Every part of the body comes up at least three evenings a week, and abs on five.
+- **Nothing to choose.** The coach picks every workout. Evenings, Monday to Saturday, are the plan: four or five exercises in 25 to 45 minutes. Mornings and Sundays are for a challenge. Every part of the body comes up at least three evenings a week, and abs on five.
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
 - **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
 - **Challenges, on top of the plan.** Nine 30-day ones with three levels and a rest day every fourth day, and twelve to do in one go and beat. They count towards the week, ranks and the streak, but never change the coach's plan.
 - **Kegels.** Three sets of ten, squeezing for five seconds and building to ten, with a quiet timer. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
 - **An easier week every fifth week.** Half the sets of everything, if you trained at least eight evenings in the four weeks before. It never slows the numbers down.
 - **Short on time.** The first two exercises of the evening, and it counts as the day's workout.
-- **Nothing is locked.** The morning workout is there until noon and the evening one after it. Ill or hurt? Rest the day from View and edit.
-- **View and edit.** The workout for now, and nothing ahead of it: mornings until noon, then the main one. Swap or remove any exercise that doesn't suit. The choice holds until it is put back.
+- **Mornings are for challenges.** Until noon, and all of Sunday, Today shows the 30-day challenge that is due. The evening workout opens at noon. Ill or hurt? Rest the day from View and edit.
+- **View and edit.** The evening's workout, and nothing ahead of it. Swap or remove any exercise that doesn't suit. The choice holds until it is put back.
 - **Numbers that climb.** Push-ups, squats and pull-ups each have a big day that grows about 5% a week, up to 200 push-ups, 200 squats and 80 pull-ups in one workout. After that you add weight, because more reps mostly build endurance. Other exercises move up a rung once every set reaches the top of its range.
 - **Ranks:** eight, from Ground to Orbit, for push, pull, legs, core and every muscle, on a body map. They come from your best set or best workout, count harder exercises for more, never drop, and always say what reaches the next step.
-- **Day streak:** on Today. A rest day for being ill or hurt keeps it without adding to it.
+- **Day streak:** on Today. A Sunday off, or a rest day for being ill or hurt, keeps it without adding to it.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **This week, against its goals:** push-ups, pull-ups, squats, abs and cardio on the Progress page, and by email each evening.
 - **Phone reminders:** a nudge on training days, one for open habits, and any habit at its own time, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.

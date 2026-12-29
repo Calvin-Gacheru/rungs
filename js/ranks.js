@@ -55,10 +55,9 @@ export function climbed(before, after) {
   return l.filter(([, a, b]) => b !== null && (a === null || step(b) > step(a))).map(([k, a, b]) => ({ k, score: b, rank: a === null || tier(b) > tier(a) })).sort((a, b) => b.rank - a.rank || b.score - a.score);
 }
 
-// Days trained in a row. A morning skipped with an explanation, or a day off ill, keeps the run going without adding to it.
+// Days trained in a row. A day off ill and Sundays, which have no main workout, keep the run going without adding to it.
 export function dayStreak(sessions, skips, now, dayKey) {
-  const on = new Set(sessions.map(x => dayKey(x.start))), safe = new Set((skips || []).map(x => x.d)), t = dayKey(now), back = k => { const d = new Date(`${k}T12:00`); d.setDate(d.getDate() - 1); return dayKey(d.getTime()); };
-  const from = k => { let n = 0; while (on.has(k) || safe.has(k)) { if (on.has(k)) n++; k = back(k); } return n; };
-  let best = 0, run = 0, last = null; for (const k of [...new Set([...on, ...safe])].sort()) { run = last !== null && back(k) === last ? run : 0; if (on.has(k)) run++; best = Math.max(best, run); last = k; }
-  const today = on.has(t); return { n: from(today || safe.has(t) ? t : back(t)), best, today };
+  const on = new Set(sessions.map(x => dayKey(x.start))), off = new Set((skips || []).map(x => x.d)), t = dayKey(now), noon = k => new Date(`${k}T12:00`), back = k => { const d = noon(k); d.setDate(d.getDate() - 1); return dayKey(d.getTime()); };
+  const safe = k => off.has(k) || noon(k).getDay() === 0, run = k => { let n = 0; while (on.has(k) || safe(k)) { if (on.has(k)) n++; k = back(k); } return n; };
+  const today = on.has(t); return { n: run(today || safe(t) ? t : back(t)), best: Math.max(0, ...[...on].map(run)), today };
 }
