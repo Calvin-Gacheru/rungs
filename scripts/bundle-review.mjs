@@ -15,6 +15,7 @@ writeFileSync(join(dir, 'exercises.js'), `export const EXERCISES = ${JSON.string
 // logic.js also checks saved routines, programs and goals. The email never does, so those files are left out.
 writeFileSync(join(dir, 'workouts.js'), 'export const cleanRoutine = null, W_BY_ID = {};\n');
 writeFileSync(join(dir, 'plan.js'), 'export const cleanProgram = null;\n');
+writeFileSync(join(dir, 'challenges.js'), 'export const cleanRuns = null;\n');
 writeFileSync(join(dir, 'stats.js'), 'export const GOALS = [], cleanGoal = null, cleanBody = null;\n');
 const bundle = (from, to) => execFileSync('npx', ['-y', 'esbuild@0.25.0', join(dir, from), '--bundle', '--format=esm', '--minify', '--charset=utf8', '--banner:js=// Built by scripts/bundle-review.mjs. Do not edit.', `--outfile=${new URL(`../supabase/functions/${to}/lib.js`, import.meta.url).pathname}`], { stdio: 'inherit' });
 bundle('review.js', 'evening-review');

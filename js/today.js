@@ -6,7 +6,6 @@ import { figure } from './figure.js';
 import { start, dose } from './player.js';
 import { swapSheet, swap } from './edit.js';
 import { streakBtn } from './rankview.js';
-import { ring } from './kegel.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, sheet, back, save, confirmBox, act, app } from './ui.js';
 
 let week = false;
@@ -26,7 +25,7 @@ function strip() {
 }
 // The whole day on one phone screen. Tapping the date shows the week.
 const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span>${streakBtn()}<button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
-  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${id ? figure(id, { move: true, label: BY_ID[id].name }) : `<div class="fig kg">${ring()}</div>`}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
+  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`;
 const mins = w => C.minutes(w, cfg().guide && !w.short);
 function sum(w) {
@@ -36,12 +35,11 @@ function sum(w) {
 export function today() {
   const running = st().active, s = C.status(coached(), Date.now()); let top;
   if (running) top = hero(esc(running.name || 'Your workout'), 'Paused', go('Resume workout', 'resume'), '<button class="btn" data-do="discard">Discard</button>', BY_ID[running.items[0].id] ? running.items[0].id : 'pushup');
-  else if (s.next === 'kegels') { const k = C.kegelPlan(st().kegels); top = hero('Kegels', `${k.sets} sets of ${k.reps}, about ${k.minutes} minutes`, '<a class="btn go" href="#kegels">Start</a>', '', null); }
   else if (s.next) {
     const w = build(s.next);
-    top = hero(w.name, sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.next === 'main' ? '<button class="btn" data-do="quick">Short on time</button>' : ''}${s.early || s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>'}`, w.items[0].id);
+    top = hero(w.name, sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.next === 'main' ? '<button class="btn" data-do="quick">Short on time</button>' : ''}`, w.items[0].id);
   } else if (s.ill) top = hero('Rest today', 'Get well. Your next workout opens tomorrow.', '', '<button class="btn" data-do="unrest">Train after all</button>', 'childs-pose');
-  else top = s.early ? hero('Done for this morning', s.rest ? 'Kegels open at noon' : 'Your next workout opens at noon', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack') : hero('Done for today', 'Your next workout opens tomorrow', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack');
+  else top = hero(s.early ? 'Done for this morning' : 'Done for today', s.early && !s.rest ? 'Your next workout opens at noon' : 'Next workout: tomorrow morning', '', `${s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>'}<a class="btn" href="#challenges">Challenges</a>`, 'jumping-jack');
   part = now();
   const below = running ? '' : (app.notices?.() || '').trim();
   main.innerHTML = below ? `${top}<div class="wrap">${below}</div>` : top;

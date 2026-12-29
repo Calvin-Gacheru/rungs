@@ -8,6 +8,7 @@ import * as P from '../supabase/functions/reminders/push.js';
 const sun = new Date(2026, 11, 27, 18).getTime(), mon = new Date(2026, 11, 28, 18).getTime(), h = (id, name, log = {}) => ({ id, name, icon: 'check', goal: 1, per: 7, log, at: {} });
 test('the training reminder keeps quiet on Sundays and after the main workout, not after the morning one', () => {
   assert.equal(M.train({}, [], sun), null); assert.equal(M.train({}, [], mon).title, 'Time to train'); assert.equal(M.train({}, [{ start: mon - 36e5, src: 'day:0' }], mon), null);
+  assert.ok(M.train({}, [{ start: mon - 36e5, src: 'c:m-abs:1:1' }], mon));
   assert.equal(M.train({ skips: [{ d: '2026-12-28', why: 'ill' }] }, [], mon), null); assert.ok(M.train({ skips: [{ d: '2026-12-28', why: 'busy' }] }, [], mon)); assert.ok(M.train({ skips: 'x' }, [], mon)); assert.ok(M.train(null, [], mon));
   assert.ok(M.train({}, [{ start: mon - 36e5, src: 'morning' }], mon)); assert.ok(M.train({}, [{ start: mon - 864e5, src: 'day:5' }], mon));
 });

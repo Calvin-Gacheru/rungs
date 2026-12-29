@@ -6,7 +6,8 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Nothing to choose.** The coach picks every workout. Evenings, Monday to Saturday, are the plan: four or five exercises in 25 to 45 minutes. Mornings are a bonus: a few pull-ups, push-ups and abs in about 13 minutes, with no legs or cardio, and everything standing before everything lying down. Every part of the body comes up at least three evenings a week, and abs on five.
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
 - **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
-- **Kegels to end the day.** Three sets of ten, squeezing for five seconds and building to ten, with a quiet timer. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
+- **Challenges, on top of the plan.** Nine 30-day ones with three levels and a rest day every fourth day, and twelve to do in one go and beat. They count towards the week, ranks and the streak, but never change the coach's plan.
+- **Kegels.** Three sets of ten, squeezing for five seconds and building to ten, with a quiet timer. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
 - **An easier week every fifth week.** Half the sets of everything, if you trained at least eight evenings in the four weeks before. It never slows the numbers down.
 - **Short on time.** The first two exercises of the evening, and it counts as the day's workout.
 - **Nothing is locked.** The morning workout is there until noon and the evening one after it. Ill or hurt? Rest the day from View and edit.
@@ -73,6 +74,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `ranks.js`, `rankview.js` | Rank and streak rules, and how they look |
 | `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
 | `setup.js`, `today.js`, `edit.js`, `kegel.js` | First-run questions, the Today screen, viewing and editing the plan, and the kegel timer |
+| `challenges.js`, `arena.js` | Every challenge, its days and scores, and the Challenges tab |
 | `review.js`, `daily.js` | The daily review as text and email, and the week's goals on Progress |
 | `remind.js`, `phone.js` | What a reminder says, and switching reminders on for a phone |
 | `party.js`, `photos.js` | Confetti and the share card, and progress photos |

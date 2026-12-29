@@ -1,0 +1,58 @@
+// The Challenges tab: 30-day challenges, ones to do in one go, and kegels.
+import * as H from './challenges.js';
+import { BY_ID } from './exercises.js';
+import { dayKey, best } from './logic.js';
+import { minutes } from './coach.js';
+import { segments, total } from './timers.js';
+import { figure } from './figure.js';
+import { start, dose } from './player.js';
+import { $, main, st, cfg, plural, clockText, chips, icon, back, save, confirmBox, act, app } from './ui.js';
+
+const today = () => dayKey(Date.now()), runs = () => st().challenges || [], runOf = k => runs().find(r => r.id === k);
+export const tabs = at => `<div class="switch" style="--n:3" role="navigation" aria-label="Challenges">${[['challenges', '30 days'], ['challenges-once', 'One day'], ['kegels', 'Kegels']].map(([h, t]) => `<a href="#${h}"${h === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
+const say = (x, n) => (n === null ? '' : x.by === 'time' ? clockText(n) : x.by === 'rounds' ? plural(n, 'round') : BY_ID[x.levels[0]].hold ? clockText(n) : plural(n, 'rep'));
+const length = w => (w.mode === 'sets' ? minutes({ ...w, items: w.items.map(i => i) }) : Math.round(total(segments(w.mode, w.items, w.spec)) / 60)) || 1;
+const when = k => { const d = Math.round((new Date(`${k}T12:00`) - new Date(`${today()}T12:00`)) / 864e5); return d === 1 ? 'tomorrow' : `in ${plural(d, 'day')}`; };
+const face = x => { const l = x.levels[Math.min(1, x.levels.length - 1)]; return Array.isArray(l) ? l[0][0].id : l.split(' ').at(x.id === 'seven' ? 2 : 0).split(':')[0]; };
+const row = (x, line) => `<li><a href="#challenge-${H.keyOf(x)}">${figure(face(x))}<div><h3>${x.name}</h3>${line}</div>${icon('right')}</a></li>`;
+
+export function challenges(kind) {
+  const list = runs().map(r => ({ r, x: H.C_BY_ID[r.id], p: H.progress(r, st().sessions, today()) }));
+  const going = list.filter(l => !l.p.over);
+  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Challenges</h1>${tabs(kind === 'once' ? 'challenges-once' : 'challenges')}
+    ${kind === 'once' ? `<ul class="clist">${H.ONCE.map(x => { const t = x.levels.map((_, i) => H.tries(x, i, st().sessions)), i = t.findLastIndex(y => y.n); return row(x, `<p class="soft small">${i < 0 ? x.about : `${t[i].best === null ? `Done ${t[i].n === 1 ? 'once' : `${t[i].n} times`}` : `Best: ${say(x, t[i].best)}`}${x.levels.length > 1 ? `, ${H.LEVELS[i].toLowerCase()}` : ''}`}</p>`); }).join('')}</ul>`
+    : `${going.length ? `<ul class="clist going">${going.map(({ r, x, p }) => row(x, `<p class="small">Day ${p.next} of 30, ${H.LEVELS[r.level].toLowerCase()}</p><div class="meter"><i style="width:${p.count / H.WORKDAYS.length * 100}%"></i></div><p class="soft small">${p.ready ? 'Ready' : `Opens ${when(p.open)}`}</p>`)).join('')}</ul>` : ''}
+      <ul class="clist">${H.MONTHS.filter(x => !going.some(g => g.x === x)).map(x => row(x, `<p class="soft small">${list.some(l => l.x === x) ? 'Finished' : x.about}</p>`)).join('')}</ul>`}</section></div>`;
+}
+let level = null, open = null;
+const plan = w => `<ol class="plan">${w.items.map(it => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${w.mode === 'circuit' ? `${w.spec.work} seconds` : w.mode === 'tabata' ? '20 seconds' : it.max ? 'As many as you can'.replace('many', BY_ID[it.id].hold ? 'long' : 'many') : dose(w, it)}</p>${it.was ? `<p class="soft small">Instead of ${BY_ID[it.was].name}</p>` : ''}</div></li>`).join('')}</ol>`;
+export function challenge(k) {
+  const x = H.C_BY_ID[k]; if (!x) return false; if (open !== k) { open = k; level = null; }
+  const mine = k[0] === 'm' && runOf(k), p = mine && H.progress(mine, st().sessions, today()), one = k[0] === 'o';
+  const last = one ? x.levels.map((_, i) => H.tries(x, i, st().sessions)).findLastIndex(t => t.n) : -1; level ??= mine ? mine.level : last >= 0 ? last : Math.min(1, x.levels.length - 1);
+  const t = one && H.tries(x, level, st().sessions), n = p ? p.next : 1, w = one ? H.once(x, level, cfg(), x.by === 'best' ? best(x.levels[0], st().sessions) : 0) : n && H.day(x, level, n, cfg());
+  const grid = one ? '' : `<ol class="days30">${Array.from({ length: H.DAYS }, (_, i) => { const d = i + 1, c = p?.done[d] ? 'on' : d === n && !p?.over ? 'at' : H.isRest(d) ? 'off' : ''; return `<li class="${c}" aria-label="Day ${d}${{ on: ', done', at: ', next', off: ', rest' }[c] || ''}">${H.isRest(d) ? 'Rest' : d}</li>`; }).join('')}</ol>`;
+  const line = one ? (t.best !== null ? `Your best: ${say(x, t.best)}` : t.n ? `Done ${t.n === 1 ? 'once' : `${t.n} times`}` : x.about) : p?.over ? 'Finished. All 30 days.' : mine ? `${p.count} of ${H.WORKDAYS.length} workouts done` : x.about;
+  main.innerHTML = `<div class="wrap"><section class="sec">${back(one ? 'challenges-once' : 'challenges', 'Challenges')}<h1 style="margin-bottom:8px">${one ? x.name : `30 days: ${x.name}`}</h1><p class="soft">${line}</p>
+    ${x.levels.length > 1 ? `<form id="lvl" class="lvl"><fieldset><legend class="sr">Level</legend><div class="chips">${chips('lvl', H.LEVELS.map((l, i) => [i, l]), level)}</div></fieldset></form>` : ''}${grid}
+    ${w ? `<h2 class="dayhead">${one ? '' : `Day ${n}. `}${w.mode === 'sets' && w.items[0].max ? 'One set' : `About ${length(w)} minutes`}</h2>${plan(w)}` : ''}
+    ${mine ? `<button class="link" data-do="${p.over ? 'cagain' : 'cquit'}">${p.over ? 'Start again from day 1' : 'Leave this challenge'}</button>` : ''}</section>
+    ${w ? `<div class="finish"><button class="btn solid" data-do="cgo">${one ? 'Start' : mine && !p.ready ? `Day ${n} opens ${when(p.open)}. Start anyway` : `Start day ${n}`}</button></div>` : ''}</div>`;
+  if ($('#lvl')) $('#lvl').onchange = e => { level = +e.target.value; if (mine) { mine.level = level; app.changed(); save(); } app.render(false); $(`#lvl input[value="${level}"]`)?.focus(); };
+  return true;
+}
+const put = l => { st().challenges = H.cleanRuns(l); app.changed(); save(); };
+Object.assign(act, {
+  cgo: () => { const x = H.C_BY_ID[open]; if (open[0] === 'o') return start(H.once(x, level, cfg(), x.by === 'best' ? best(x.levels[0], st().sessions) : 0));
+    if (!runOf(open)) put([...runs(), { id: open, level, from: Date.now() }]); const r = runOf(open); start(H.day(x, r.level, H.progress(r, st().sessions, today()).next, cfg())); },
+  cquit: () => confirmBox('Leave this challenge?', 'Your workouts stay in your history. Starting it again begins at day 1.', 'Leave', () => { const k = open; put(runs().filter(r => r.id !== k)); location.hash = '#challenges'; app.render(); }),
+  cagain: () => { const k = open; put([...runs().filter(r => r.id !== k), { id: k, level, from: Date.now() }]); app.render(); },
+});
+// What a finished challenge workout says on the summary page.
+export function news(ses) {
+  const c = H.parse(ses.src); if (!c) return ''; const box = (h, p) => `<section class="sec" style="padding-bottom:0"><h2>${h}</h2><p class="soft">${p}</p></section>`, { x, key, level: lv } = c;
+  if (c.day) { const r = runOf(key); if (!r) return ''; const p = H.progress(r, st().sessions, today()); if (!H.dayDone(ses)) return box(`Day ${c.day} isn’t finished`, 'Do about two thirds of the sets to tick it off.'); return p.over ? box('Challenge complete', `30 days of ${x.name.toLowerCase()}, done.`) : box(`Day ${c.day} of 30 done`, `Day ${p.next} opens ${p.ready ? 'now' : when(p.open)}.`); }
+  const s = H.score(ses); if (s === null) return x.by === 'time' ? box('No time this try', 'Finish every rep to get a time.') : '';
+  if (x.by === 'none') return ''; const old = H.tries(x, lv, st().sessions.filter(y => y !== ses)).best, win = old === null || (x.by === 'time' ? s < old : s > old);
+  return box(win && old !== null ? 'New record' : x.name, `${say(x, s)}${old === null ? '' : win ? `, up from ${say(x, old)}`.replace('up', x.by === 'time' ? 'down' : 'up') : `. Your best is ${say(x, old)}`}.`);
+}

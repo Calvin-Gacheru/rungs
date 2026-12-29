@@ -5,6 +5,7 @@ import { animate, clipFiles } from './figure.js';
 import { move } from './library.js';
 import { player, stopPlayer, wakeUp } from './player.js';
 import { today, session } from './today.js';
+import { challenges, challenge, news } from './arena.js';
 import { kegels, stopKegels } from './kegel.js';
 import { setup, settle, dropDraft, guess, SAFETY } from './setup.js';
 import { progress, entry, notices, announce } from './progress.js';
@@ -52,19 +53,21 @@ function render(top = true) {
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) { move(h.slice(5)); sec = 'today'; }
   else if (h === 'workout') player();
   else if (h === 'review') { progress('week', top); sec = 'progress'; }
-  else if (h === 'kegels' && st().setup) { kegels(); sec = 'today'; }
+  else if (h === 'kegels' && st().setup) { kegels(); sec = 'challenges'; }
+  else if (sec === 'challenge' && st().setup && challenge(h.slice(10))) sec = 'challenges';
+  else if (sec === 'challenges' && st().setup) challenges(h.slice(11));
   else if (h === 'session' && st().setup && session()) sec = 'today';
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9), top);
   else if (h === 'habits') habits();
   else if (h === 'settings') settings();
   else { sec = 'today'; st().setup ? today() : setup(); }
-  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['habits', 'Habits'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" class="n-${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
+  $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['challenges', 'Challenges'], ['habits', 'Habits'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" class="n-${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   document.title = `${$('h1', main)?.textContent || 'Today'} · Rungs`;
   if (top) scrollTo(0, 0);
   animate();
 }
-app.render = render; app.rankUp = rankUp; app.streak = () => streak().n; app.changed = () => {}; app.saved = announce; app.notices = () => (st().noted ? '' : `<section class="sec" style="padding-bottom:0"><div class="note"><p><strong>Before you train.</strong> ${SAFETY}</p><button class="btn" data-do="noted">Got it</button></div></section>`) + notices();
+app.render = render; app.rankUp = rankUp; app.streak = () => streak().n; app.changed = () => {}; app.saved = (ses, a) => news(ses) + announce(ses, a); app.notices = () => (st().noted ? '' : `<section class="sec" style="padding-bottom:0"><div class="note"><p><strong>Before you train.</strong> ${SAFETY}</p><button class="btn" data-do="noted">Got it</button></div></section>`) + notices();
 app.dayList = l => `<ul class="log" style="margin-top:8px">${l.map(entry).join('')}</ul>`;
 wakeUp();
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); if (location.hash !== '#main') { render(); main.focus({ preventScroll: true }); } });
