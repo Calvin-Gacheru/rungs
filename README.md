@@ -7,7 +7,7 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
 - **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
 - **Challenges, on top of the plan.** Nine 30-day ones with three levels and a rest day every fourth day, and twelve to do in one go and beat. They count towards the week, ranks and the streak, but never change the coach's plan.
-- **Kegels.** Three sets of ten, squeezing for five seconds and building to ten, with a quiet timer. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
+- **Kegels.** A daily set of slow holds, quick squeezes and long half-effort holds, and seven more to pick from, including one for letting go. A quiet timer, beeps only. Slow holds build from five seconds to ten. Kept apart from workouts, so they never show in totals, shared pictures or the evening email.
 - **An easier week every fifth week.** Half the sets of everything, if you trained at least eight evenings in the four weeks before. It never slows the numbers down.
 - **Short on time.** The first two exercises of the evening, and it counts as the day's workout.
 - **Mornings are for challenges.** Until noon, and all of Sunday, Today shows the 30-day challenge that is due. The evening workout opens at noon. Ill or hurt? Rest the day from View and edit.
@@ -76,6 +76,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `setup.js`, `today.js`, `edit.js`, `kegel.js` | First-run questions, the Today screen, viewing and editing the plan, and the kegel timer |
 | `challenges.js`, `arena.js` | Every challenge, its days and scores, and the Challenges tab |
 | `lively.js`, `frames.js` | Large figures, rings, counting numbers and sliding pages, and where the body is in each clip (made by `scripts/frames.py`) |
+| `squeezes.js` | The kegel exercises and their timing |
 | `review.js`, `daily.js` | The daily review as text and email, and the week's goals on Progress |
 | `remind.js`, `phone.js` | What a reminder says, and switching reminders on for a phone |
 | `party.js`, `photos.js` | Confetti and the share card, and progress photos |
