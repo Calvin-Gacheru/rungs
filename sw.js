@@ -1,5 +1,5 @@
 // Network first, so a new deploy shows up at once; the saved copy is used when offline.
-const CACHE = 'rungs-39';
+const CACHE = 'rungs-40';
 const CLIPS = 'rungs-clips-3'; // raise the number whenever a file in clips/ changes
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'fonts/archivo.woff2', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/exercises.js', 'js/logic.js', 'js/store.js', 'js/figure.js', 'js/ui.js', 'js/library.js', 'js/muscles.js', 'js/timers.js', 'js/sound.js', 'js/player.js', 'js/workouts.js', 'js/programs.js', 'js/plan.js', 'js/today.js', 'js/ranks.js', 'js/rankview.js', 'js/edit.js', 'js/kegel.js', 'js/lively.js', 'js/frames.js', 'js/challenges.js', 'js/arena.js', 'js/coach.js', 'js/setup.js', 'js/daily.js', 'js/habits.js', 'js/breaks.js', 'js/free.js', 'js/rings.js', 'js/review.js', 'js/remind.js', 'js/phone.js', 'js/party.js', 'js/photos.js', 'js/sync.js', 'js/account.js?v=11', 'js/lock.js?v=11', 'vendor/supabase-2.120.0.js', 'js/stats.js', 'js/charts.js', 'js/progress.js', 'js/body.js'];

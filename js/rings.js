@@ -1,4 +1,5 @@
 // Habits: a ring for each habit. Tap the ring to tick it, tap its name for the calendar and to change it.
+import { ring } from './lively.js';
 import * as H from './habits.js';
 import { dayKey } from './logic.js';
 import { allClosed } from './party.js';
@@ -16,15 +17,15 @@ const WORDS = { workout: 'Dumbbell', water: 'Water', protein: 'Cutlery', stretch
 const art = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ART[k]}"/></svg>`;
 const now = () => dayKey(Date.now()), trained = () => H.trainedDays(st().sessions), find = id => st().habits.find(h => h.id === +id);
 const R = 54, C = 2 * Math.PI * R;
-let shownDay = '', month = 0;
+let shownDay = '', month = 0; // the card on top is updated in place too
 const clock = t => new Date(`2026-01-01T${t}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const TIMES = [['', 'Off'], ...Array.from({ length: 96 }, (_, i) => `${String(i >> 2).padStart(2, '0')}:${String(i % 4 * 15).padStart(2, '0')}`).map(t => [t, clock(t)])];
 
 function words(h, k, tr) {
   const n = H.count(h, k, tr), s = H.stats(h, k, tr);
   if (h.goal > 1 && n < h.goal) return `${n} of ${h.goal}`;
-  if (h.per < 7) { const w = H.inWeek(h, k, tr); return w < h.per || !s.streak ? `${w} of ${h.per} this week` : `${plural(s.streak, 'week')} in a row`; }
-  return s.streak ? `${plural(s.streak, 'day')} in a row` : 'Start today';
+  if (h.per < 7) { const w = H.inWeek(h, k, tr); return w < h.per || !s.streak ? `${w} of ${h.per} this week` : `${s.streak}-week streak`; }
+  return s.streak ? `${s.streak}-day streak` : 'Start today';
 }
 const ringBtn = h => `<button class="ring" data-do="htick" data-id="${h.id}"><svg viewBox="0 0 124 124" aria-hidden="true"><circle class="track" cx="62" cy="62" r="${R}"/><circle class="fill" cx="62" cy="62" r="${R}" transform="rotate(-90 62 62)"/></svg>${art(h.icon)}</button>`;
 // Rings are updated in place, so they can fill smoothly.
@@ -32,18 +33,21 @@ function dress(li, h, k, tr) {
   const n = H.count(h, k, tr), full = n >= h.goal, b = $('.ring', li), text = words(h, k, tr);
   li.classList.toggle('full', full); $('.fill', li).style.strokeDasharray = `${C * Math.min(1, n / h.goal)} ${C}`; $('.fill', li).style.opacity = n ? 1 : 0;
   $('.how', li).textContent = text;
+  $('.wk', li).innerHTML = Array.from({ length: 7 }, (_, i) => { const d = H.addDay(k, i - 6); return `<i class="${H.isDone(h, d, tr) ? 'on' : H.count(h, d, tr) ? 'part' : ''}"></i>`; }).join('');
   b.setAttribute('aria-label', `${h.name}: ${full ? 'done today' : h.goal > 1 ? `${n} of ${h.goal} today` : 'not done today'}`); b.setAttribute('aria-pressed', full);
 }
 function head() {
   const s = H.summary(st().habits, now(), trained());
-  $('#hsum').textContent = !st().habits.length ? '' : !s.of ? 'Done for this week' : s.open.length ? `${s.done.length} of ${s.of} done today` : 'All done today';
+  const box = $('.daycard'); if (!box) return; const all = !s.open.length, part = s.of ? s.done.length / s.of : 1;
+  $('#hbig').textContent = all ? 'All done' : `${s.done.length} of ${s.of}`; $('#hsum').textContent = all ? (s.of ? 'Every habit, today' : 'Done for this week') : s.open.length === 1 ? `Only ${s.open[0].name} left` : 'done today';
+  box.classList.toggle('full', all); const on = $('.on', box); on.removeAttribute('hidden'); on.style.setProperty('--to', 100 - part * 100); on.style.opacity = part ? 1 : 0; $('.fill-ring>div', box).innerHTML = all ? icon('check') : `${Math.round(part * 100)}<small>%</small>`;
 }
 export function habits() {
   const l = st().habits; shownDay = now();
   if (!l.length && !st().breaks.length) return first();
-  main.innerHTML = `<section class="court rings ${Math.ceil(l.length / 2) + Math.ceil(st().breaks.length / 2) > 3 ? 'small' : ''}"><div class="wrap"><div class="head"><div><h1>Habits</h1><p id="hsum"></p></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
-    ${st().breaks.length && l.length ? '<h2 class="part">Building</h2>' : ''}<ul class="todo">${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
-      <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
+  main.innerHTML = `<section class="court rings"><div class="wrap"><div class="head"><div><h1>Habits</h1></div><button class="icon add" data-do="hnew" aria-label="Add a habit">${icon('plus')}</button></div>
+    ${l.length ? `<div class="daycard"><div><strong id="hbig"></strong><p id="hsum" aria-live="polite"></p></div>${ring(0, '')}</div>` : ''}${st().breaks.length && l.length ? '<h2 class="part">Building</h2>' : ''}<ul class="todo">${l.map(h => `<li data-id="${h.id}">${ringBtn(h)}
+      <button class="name" data-do="hopen" data-id="${h.id}"><b>${esc(h.name)}</b><span class="how"></span><span class="wk" aria-hidden="true"></span><span class="sr">Open calendar</span></button></li>`).join('')}</ul>
     ${section()}</div></section>`;
   dressAll(); milestone();
 }

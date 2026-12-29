@@ -2,6 +2,7 @@
 import * as R from './ranks.js';
 import { MUSCLES } from './exercises.js';
 import { muscleMap } from './muscles.js';
+import { ring } from './lively.js';
 import { dayKey } from './logic.js';
 import { confetti, shareCard } from './party.js';
 import { $, dlg, st, icon, plural, sheet, act, app } from './ui.js';
@@ -18,13 +19,18 @@ export function badge(score, size = 96) {
 export const mine = () => R.ranks(st().sessions);
 export const row = (k, score, note = '') => { const n = R.next(k, score); return `<li><div class="head"><h3>${title(k)}</h3><b class="rk"><i style="background:${color(score)}"></i>${R.nameOf(score)}</b></div>${n ? `<div class="meter" role="img" aria-label="${Math.round(n.done * 100)}% of the way to ${n.name}"><i style="width:${Math.round(n.done * 100)}%"></i></div><p class="soft small">${note}${n.name}: ${n.how}</p>` : `<p class="soft small">${note}The top rank</p>`}</li>`; };
 
+// The top of Progress: the overall rank, then a card for each lift. Tapping one says what the next step takes.
+export function rankPage() {
+  const r = mine(), n = r.all === null ? null : R.nameOf(r.all);
+  return `<section class="rankhero">${badge(r.all, 150)}<h2>${n || 'No rank yet'}</h2><p>${n ? 'Overall rank' : 'Your first workout sets it'}</p></section>
+  <ul class="tilegrid">${Object.entries(r.lifts).map(([k, s]) => { const x = R.next(k, s); return `<li><button class="tile" data-do="lift" data-k="${k}">${ring(x ? x.done : 1, x ? `${Math.floor(x.done * 100)}<small>%</small>` : icon('check'))}<span><b>${title(k)}</b><small class="rk"><i style="background:${color(s)}"></i>${R.nameOf(s)}</small></span></button></li>`; }).join('')}</ul>`;
+}
+act.lift = b => { const k = b.dataset.k, s = mine().lifts[k]; sheet(title(k), `<ul class="climb" style="margin-top:12px">${row(k, s)}</ul>`); };
 let all = false; act.allmuscles = () => { all = true; app.render(false); };
-export function rankPage(top) {
-  if (top) all = false;
-  const r = mine(), m = Object.entries(r.muscles).sort((a, b) => (a[1] ?? -1) - (b[1] ?? -1) || MUSCLES[a[0]].localeCompare(MUSCLES[b[0]])), low = m[0];
-  return `<section class="rank">${badge(r.all, 112)}<div><p class="soft">Overall rank</p><h2>${R.nameOf(r.all)}</h2></div></section>
-  <section class="sec" style="padding-top:0"><ul class="climb">${Object.entries(r.lifts).map(([k, s]) => row(k, s)).join('')}</ul></section>
-  <section class="sec" style="padding-top:0"><h2>Muscles</h2><div class="vol">${muscleMap({}, `Muscles by rank. Weakest: ${MUSCLES[low[0]]}, ${R.nameOf(low[1])}`, Object.fromEntries(m.filter(x => x[1] !== null).map(([k, s]) => [k, color(s)])))}<div><p class="soft small" style="margin-bottom:4px">Weakest first</p><ul class="mrank">${m.slice(0, all ? 99 : 6).map(([k, s]) => `<li><span>${MUSCLES[k]}</span><b class="rk"><i style="background:${color(s)}"></i>${R.nameOf(s)}</b></li>`).join('')}</ul>${all ? '' : '<button class="link" data-do="allmuscles">Show all</button>'}</div></div>
+export function musclePage(top) {
+  if (top) all = false; const r = mine(), m = Object.entries(r.muscles).sort((a, b) => (a[1] ?? -1) - (b[1] ?? -1) || MUSCLES[a[0]].localeCompare(MUSCLES[b[0]])), low = m[0];
+  return `<section class="sec"><div class="bodycard">${muscleMap({}, `Muscles by rank. Weakest: ${MUSCLES[low[0]]}, ${R.nameOf(low[1])}`, Object.fromEntries(m.filter(x => x[1] !== null).map(([k, s]) => [k, color(s)])))}</div>
+  <h2 style="margin:20px 0 6px">Weakest first</h2><ul class="mrank">${m.slice(0, all ? 99 : 6).map(([k, s]) => `<li><span>${MUSCLES[k]}</span><b class="rk"><i style="background:${color(s)}"></i>${R.nameOf(s)}</b></li>`).join('')}</ul>${all ? '' : '<button class="link" data-do="allmuscles">Show all</button>'}
   <details class="more-opts" style="margin-top:14px"><summary>How ranks work</summary><div class="prose"><p>Your best set or your best workout decides each rank, whichever is higher. Harder exercises count for more. A rank never drops.</p><p>Workouts you type in by hand don’t count.</p></div><ol class="tiers">${R.TIERS.map((t, i) => `<li>${badge(i, 40)}<span>${t}</span></li>`).join('')}</ol></details></section>`;
 }
 /* ---------- after a workout ---------- */

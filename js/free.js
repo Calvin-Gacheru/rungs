@@ -15,7 +15,7 @@ const ring = (b, f) => `<button class="ring free" data-do="bopen" data-id="${b.i
 // On the Habits screen.
 export function section() {
   const l = st().breaks, now = Date.now();
-  return l.length ? `<h2 class="part">Breaking</h2><ul>${l.map(b => { const f = B.free(b, now); return `<li>${ring(b, f)}<button class="name" data-do="bopen" data-id="${b.id}"><b>${esc(b.name)}</b><span class="how">${f.days ? `${f.days === 1 ? 'day' : 'days'} free` : 'free so far'}</span></button></li>`; }).join('')}</ul>` : '';
+  return l.length ? `<h2 class="part">Breaking</h2><ul>${l.map(b => { const f = B.free(b, now); return `<li>${ring(b, f)}<button class="name" data-do="bopen" data-id="${b.id}"><b>${esc(b.name)}</b><span class="how">${f.days ? `${f.days === 1 ? 'day' : 'days'} free` : 'free so far'}</span><span class="how">Next: ${plural(f.next, 'day')}</span></button></li>`; }).join('')}</ul>` : '';
 }
 
 /* ---------- one habit being broken ---------- */

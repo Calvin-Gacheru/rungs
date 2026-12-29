@@ -22,7 +22,7 @@ const SAY = { ready: 'Get ready', squeeze: 'Squeeze', relax: 'Relax', rest: 'Res
 export function kegels() {
   const p = C.kegelPlan(st().kegels), done = st().kegels?.includes(today());
   main.innerHTML = `<div class="wrap"><section class="sec"><h1>Challenges</h1>${tabs('kegels')}<p class="soft">${p.sets} sets of ${p.reps}: squeeze ${p.hold} seconds, relax ${p.hold}. About ${p.minutes} minutes.${done ? ` Done today, ${plural(inRow(), 'day')} in a row.` : ''}</p>
-    <ol class="how"><li><b>Find the muscle.</b> Squeeze as if you’re holding in wind and stopping your pee. The base of your penis pulls in slightly.</li><li><b>Only that muscle.</b> Keep your abs, bum and thighs loose, and keep breathing.</li><li><b>Let go fully.</b> Relaxing all the way counts as much as the squeeze.</li></ol>
+    <ol class="howto"><li><b>Find the muscle.</b> Squeeze as if you’re holding in wind and stopping your pee. The base of your penis pulls in slightly.</li><li><b>Only that muscle.</b> Keep your abs, bum and thighs loose, and keep breathing.</li><li><b>Let go fully.</b> Relaxing all the way counts as much as the squeeze.</li></ol>
     <p class="soft small" style="margin-top:14px">Lie down with an empty bladder at first. Later, sit or stand. If it hurts, stop and see a doctor.</p></section>
     <div class="finish"><button class="btn solid" data-do="kstart">Start</button></div></div>`;
 }
