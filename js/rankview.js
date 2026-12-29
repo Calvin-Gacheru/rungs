@@ -46,4 +46,7 @@ export function rankUp(ses) {
 /* ---------- the day streak, on Today ---------- */
 export const streak = () => R.dayStreak(st().sessions, st().skips, Date.now(), dayKey);
 export function streakBtn() { const s = streak(); return s.n ? `<button class="streak${s.today ? ' on' : ''}" data-do="streak" aria-label="${plural(s.n, 'day')} in a row">${icon('flame')}<b>${s.n}</b></button>` : ''; }
+// The rank, small, beside the streak.
+export function rankChip() { const r = mine(); return r.all === null ? '' : `<a class="rankchip" href="#progress" aria-label="Your rank: ${R.nameOf(r.all)}">${badge(r.all, 30)}</a>`; }
+export const rankBig = () => { const r = mine(); return r.all === null ? '' : `${badge(r.all, 168)}<b>${R.nameOf(r.all)}</b>`; };
 act.streak = () => { const s = streak(); sheet(`${plural(s.n, 'day')} in a row`, `<div class="prose" style="margin-top:12px"><p>${s.today ? 'Today is done.' : `Train today to make it ${s.n + 1}.`}${s.best > s.n ? ` Your best is ${s.best}.` : ''}</p><p class="soft">One workout a day keeps it going. A Sunday off, or resting when you’re ill or hurt, keeps your streak but doesn’t add a day.</p></div>`); };

@@ -10,6 +10,7 @@ import * as S from './store.js';
 import * as phone from './phone.js';
 import { figure, animate } from './figure.js';
 import { unlock, beep, buzz, say, hush, stayAwake } from './sound.js';
+import { tally, count as tallyUp } from './lively.js';
 import { confetti, shareBtn } from './party.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, icon, chips, clockText, toast, save, confirmBox, act, app } from './ui.js';
 
@@ -43,7 +44,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const bar = (n, all, label) => `<div class="bar" role="img" aria-label="${label}">${all > 24 ? `<i class="fill"><b style="width:${(n / all) * 100}%"></b></i>` : Array.from({ length: all }, (_, i) => `<i class="${i < n ? 'd' : i === n ? 'c' : ''}"></i>`).join('')}</div>`;
-const page = (top, body) => { main.innerHTML = `<section class="court"><div class="wrap play"><div class="top"><button class="icon" style="color:#fff" data-do="leave" aria-label="Pause and leave">${icon('close')}</button>${top}</div><div class="stage">${body}</div></div></section>`; animate(); };
+const page = (top, body, cls = '') => { main.innerHTML = `<section class="court${cls}"><div class="wrap play"><div class="top"><button class="icon" style="color:#fff" data-do="leave" aria-label="Pause and leave">${icon('close')}</button>${top}</div><div class="stage">${body}</div></div></section>`; animate(); };
 const nextUp = (id, line) => `<div class="nextup">${figure(id)}<div><p class="small">Next</p><h3>${BY_ID[id].name}</h3><p>${line}</p></div></div>`;
 
 export function player() {
@@ -97,7 +98,7 @@ function timed(a) {
     : `${figure(e.id, { move: true, label: e.name })}<div><h1>${work ? '' : '<span class="small" style="display:block;font-weight:600">Next</span>'}${e.name}</h1><p>${a.mode === 'emom' && a.stage === 'main' ? `${it.n} ${unit(e)}, then rest` : e.side && work ? 'Swap sides at halfway' : live && e.id === 'skipping' && !cfg().kit.includes('rope') ? 'No rope? Make the same small jumps.' : ''}</p></div><div class="big clock" id="clock" role="timer"></div>${work && nl ? `<p>Next: ${nl.name}</p>` : work && live ? '<p>Last one</p>' : ''}`}
     <div class="drain"><i id="drain"></i></div>
     <div class="ctl"><button class="icon" data-do="back" aria-label="Back">${icon('left')}</button><button class="icon main" data-do="pause" aria-label="Pause">${icon('pause')}</button><button class="icon" data-do="next" aria-label="Skip">${icon('right')}</button></div>
-    ${a.stage === 'main' ? '' : `<button class="link" data-do="skipstage">Skip the ${a.stage === 'warm' ? 'warm-up' : a.stage === 'cardio' ? 'cardio' : 'cool-down'}</button>`}`);
+    ${a.stage === 'main' ? '' : `<button class="link" data-do="skipstage">Skip the ${a.stage === 'warm' ? 'warm-up' : a.stage === 'cardio' ? 'cardio' : 'cool-down'}</button>`}`, live && (g.k === 'rest' || g.k === 'round') ? ' resting' : '');
   // Cues belong to the moment a part starts, so stay quiet if the phone woke up halfway through it.
   const fresh = g.dur - T.left(a, Date.now()) / 1000 < 1.5, key = `${a.start}${a.stage}${i}`;
   if (fresh && spoke !== key) {
@@ -109,7 +110,7 @@ function timed(a) {
     const now = Date.now(); S.seen.set(now);
     if (now >= a.clock.end) { clearInterval(tickT); const over = T.sync(a, segs, now); save(); return over ? stageDone(a) : player(); }
     const s = Math.ceil(T.left(a, now) / 1000); if (!$('#clock')) return clearInterval(tickT);
-    $('#clock').textContent = clockText(s); $('#drain').style.width = (T.left(a, now) / g.dur / 10) + '%';
+    $('#clock').textContent = clockText(s); $('#drain').style.width = (T.left(a, now) / g.dur / 10) + '%'; pour(T.left(a, now) / g.dur / 1000);
     if (s !== lastSec) {
       if (s <= 3 && lastSec) { beep(660); say(String(s)); }
       if (g.dur >= 20 && s === Math.floor(g.dur / 2) && lastSec && (work || g.k === 'amrap')) { beep(880); say(e.side && work ? 'Halfway. Swap sides.' : 'Halfway'); }
@@ -135,7 +136,7 @@ function setsView(a) {
     ${k.s ? '' : `<p class="small soft">${e.how}</p>`}
     <div class="alts">${(ours(a.src) ? [-1] : [-1, 1]).map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}${ours(a.src) && !it.per && !a.log.some(l => l.i === k.i) ? '<button class="btn step" data-do="swapset"><span>Swap</span>Other exercises</button>' : ''}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
   }
-  page(bar(n, all.length, `${n} of ${all.length} sets done`), b);
+  page(bar(n, all.length, `${n} of ${all.length} sets done`), b, a.phase === 'rest' ? ' resting' : '');
   offerAlerts();
   const key = `${a.start}${n}${a.phase}`;
   if (spoke !== key) { spoke = key; if (a.phase === 'rest') { if (a.until - Date.now() > (a.dur - 1.5) * 1000) say(`Rest. Next, ${e.name}.`); } else if (a.phase === 'set') say(`${e.name}. ${goal} ${e.hold ? 'seconds' : 'reps'}.`); }
@@ -146,12 +147,14 @@ function setsView(a) {
 function offerAlerts() {
   if ($('#away') && phone.able() && !phone.blocked() && matchMedia('(pointer:coarse)').matches) phone.current().then(on => { if (!on && $('#away')) $('#away').innerHTML = '<button class="link" data-do="alerts">Alert me when I switch apps</button>'; }).catch(() => {});
 }
+// While resting the whole screen is the timer: it empties from cobalt to black.
+const pour = f => $('.resting')?.style.setProperty('--left', Math.max(0, Math.min(1, f)).toFixed(3));
 function tickRest(a) {
   S.seen.set(Date.now()); const s = Math.ceil((a.until - Date.now()) / 1000);
   if (s <= 4 && !document.hidden) disarm();
   if (s <= 0) { clearInterval(tickT); beep(1180, .4); buzz(300); a.phase = 'set'; save(); return player(); }
   if (!$('#clock')) return clearInterval(tickT);
-  $('#clock').textContent = clockText(s); $('#drain').style.width = Math.min(100, (s / a.dur) * 100) + '%';
+  $('#clock').textContent = clockText(s); $('#drain').style.width = Math.min(100, (s / a.dur) * 100) + '%'; pour((a.until - Date.now()) / a.dur / 1000);
   if (s !== lastSec && s <= 3 && lastSec) { beep(660); say(String(s)); } lastSec = s;
 }
 function tickHold(a, goal) {
@@ -180,7 +183,7 @@ export function finish() {
   const ses = { id: now, start: a.start, end, focus: a.focus, ex, note: '', mode: a.mode, ...(a.name && { name: a.name }), ...(a.src && { src: a.src }), ...(a.rounds && { rounds: a.rounds }), ...(a.light && { light: true }) };
   st().sessions = [...before, ses].sort((x, y) => x.start - y.start); st().active = null; app.changed(); const extra = app.saved?.(ses, a) || '', run = app.streak?.() || 0; save();
   main.innerHTML = `<section class="court"><div class="wrap" style="padding-block:max(32px,env(safe-area-inset-top)) 32px">${recs.length ? `<p class="tag on" style="display:inline-block">New best${recs.length === 1 ? '' : 's'}</p><h1 style="margin-top:12px">${recs.length === 1 ? `${BY_ID[recs[0].id].name}: ${Math.max(...recs[0].sets)} ${unit(BY_ID[recs[0].id])}` : `${recs.length} records in one workout`}</h1>${recs.length === 1 ? '' : `<ul class="warm" style="margin-top:12px">${recs.map(e => `<li><b>${BY_ID[e.id].name}</b><span>${top(e)}</span></li>`).join('')}</ul>`}` : '<h1>Workout saved</h1>'}
-    <dl class="stats" style="padding-bottom:0"><div><dt>${Math.round((end - a.start) / 6e4) === 1 ? 'minute' : 'minutes'}</dt><dd class="big">${Math.round((end - a.start) / 6e4)}</dd></div><div><dt>${plural(a.rounds || count, a.rounds ? 'round' : 'set').replace(/^\S+ /, '')}</dt><dd class="big">${a.rounds || count}</dd></div>${recs.length || !run ? `<div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${recs.length}</dd></div>` : `<div><dt>${run === 1 ? 'day' : 'days'} in a row</dt><dd class="big">${run}</dd></div>`}</dl></div></section>
+    <dl class="stats" style="padding-bottom:0"><div><dt>${Math.round((end - a.start) / 6e4) === 1 ? 'minute' : 'minutes'}</dt><dd class="big">${tally(Math.round((end - a.start) / 6e4))}</dd></div><div><dt>${plural(a.rounds || count, a.rounds ? 'round' : 'set').replace(/^\S+ /, '')}</dt><dd class="big">${tally(a.rounds || count)}</dd></div>${recs.length || !run ? `<div><dt>${recs.length === 1 ? 'new best' : 'new bests'}</dt><dd class="big">${tally(recs.length)}</dd></div>` : `<div><dt>${run === 1 ? 'day' : 'days'} in a row</dt><dd class="big">${tally(run)}</dd></div>`}</dl></div></section>
   <div class="wrap"><section class="sec" style="padding-bottom:0"><form id="feel"><fieldset><legend>How did it feel?</legend><div class="chips">${chips('feel', Object.entries(L.FEEL), '')}</div></fieldset><p class="soft small" id="feelnote" role="status" style="margin-top:10px"></p></form></section>${extra}<div id="ups"></div>
   <section class="sec"><ul class="log"><li>${exList(ses)}</li></ul><label class="f" style="margin-top:16px">Note<textarea id="note" rows="2" maxlength="500"></textarea></label>
   <div class="row" style="margin-top:18px"><a class="btn solid" href="#today">Done</a>${shareBtn({ over: new Date(end).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), title: recs.length ? 'New personal best' : ses.name || 'Workout done', big: recs.length === 1 ? Math.max(...recs[0].sets) : a.rounds || count, unit: recs.length === 1 ? `${unit(BY_ID[recs[0].id])}, ${BY_ID[recs[0].id].name.toLowerCase()}` : `${a.rounds ? 'rounds' : 'sets'} in ${plural(Math.max(1, Math.round((end - a.start) / 6e4)), 'minute')}`, rows: ex.map(e => [BY_ID[e.id].name, top(e)]) })}<a class="btn" href="#progress-week">This week</a></div></section></div>`;
@@ -192,7 +195,7 @@ export function finish() {
   ups();
   $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.src === 'morning' || isExtra(a) ? '' : ours(a.src) ? { easy: 'Next time goes up more.', right: 'Next time goes up a little.', hard: 'Next time stays where it is.' }[ses.feel] : a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung.' : 'Next week’s targets go up.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
-  scrollTo(0, 0); if (!app.rankUp?.(ses) && (recs.length || /Earned today|Moved up/.test(extra))) confetti();
+  tallyUp(); scrollTo(0, 0); if (!app.rankUp?.(ses) && (recs.length || /Earned today|Moved up/.test(extra))) confetti();
 }
 export const exList = x => (x.ex.length ? `<ul>${x.ex.map(e => `<li><span>${BY_ID[e.id].name}</span><b>${x.mode === 'amrap' ? `${e.sets.length} × ${e.sets[0]}` : e.sets.join(', ')}${BY_ID[e.id].hold || e.by === 'sec' ? ' s' : ''}</b></li>`).join('')}</ul>` : '');
 

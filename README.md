@@ -75,6 +75,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
 | `setup.js`, `today.js`, `edit.js`, `kegel.js` | First-run questions, the Today screen, viewing and editing the plan, and the kegel timer |
 | `challenges.js`, `arena.js` | Every challenge, its days and scores, and the Challenges tab |
+| `lively.js`, `frames.js` | Large figures, rings, counting numbers and sliding pages, and where the body is in each clip (made by `scripts/frames.py`) |
 | `review.js`, `daily.js` | The daily review as text and email, and the week's goals on Progress |
 | `remind.js`, `phone.js` | What a reminder says, and switching reminders on for a phone |
 | `party.js`, `photos.js` | Confetti and the share card, and progress photos |

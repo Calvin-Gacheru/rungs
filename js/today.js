@@ -5,7 +5,8 @@ import * as C from './coach.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
 import { swapSheet, swap } from './edit.js';
-import { streakBtn } from './rankview.js';
+import { streakBtn, rankChip, rankBig } from './rankview.js';
+import { stage, tally } from './lively.js';
 import { morning, lengthOf } from './arena.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, sheet, back, save, confirmBox, act, app } from './ui.js';
 
@@ -25,8 +26,8 @@ function strip() {
     return `<button class="${s} ${k === t ? 'now' : ''}" data-do="day" data-day="${k}" aria-label="${d}: ${{ done: 'trained', due: 'to do today', ahead: 'planned', rest: 'no workout' }[s]}"><span>${d.slice(0, 2)}</span><i>${s === 'done' ? icon('check') : ''}</i></button>`; }).join('')}</div>`;
 }
 // The whole day on one phone screen. Tapping the date shows the week.
-const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span>${streakBtn()}<button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
-  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
+const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}${icon('right')}</button><span>${rankChip()}${streakBtn()}<button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
+  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${id ? stage(id, BY_ID[id].name) : doneToday()}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`;
 const mins = w => C.minutes(w, cfg().guide && !w.short);
 function sum(w) {
@@ -43,14 +44,22 @@ export function today() {
   const below = running ? '' : (app.notices?.() || '').trim();
   main.innerHTML = below ? `${top}<div class="wrap">${below}</div>` : top;
 }
+// What today added up to, in place of a figure, once the work is done.
+function doneToday() {
+  const t = todayKey(), all = st().sessions, l = all.filter(x => L.dayKey(x.start) === t), old = all.filter(x => L.dayKey(x.start) < t), by = {};
+  for (const x of l) for (const e of x.ex) if (!e.by && x.mode) by[e.id] = Math.max(by[e.id] || 0, ...e.sets);
+  const reps = l.reduce((n, x) => n + x.ex.filter(e => e.by !== 'sec' && !BY_ID[e.id].hold).reduce((a, e) => a + e.sets.reduce((p, q) => p + q, 0) * (BY_ID[e.id].side ? 2 : 1), 0), 0), min = Math.round(l.reduce((n, x) => n + x.end - x.start, 0) / 6e4), best = Object.entries(by).filter(([id, n]) => { const b = L.best(id, old); return b && n > b; }).length;
+  const sets = l.reduce((n, x) => n + x.ex.reduce((a, e) => a + e.sets.length, 0), 0);
+  return `<div class="won">${rankBig()}<dl>${[[reps, reps === 1 ? 'rep' : 'reps'], [min, min === 1 ? 'minute' : 'minutes'], best ? [best, best === 1 ? 'new best' : 'new bests'] : [sets, sets === 1 ? 'set' : 'sets']].map(([n, k]) => `<div><dt>${k}</dt><dd>${tally(n)}</dd></div>`).join('')}</dl></div>`;
+}
 // Mornings and Sundays: the challenge that is due. Once the day's work is done, what comes next.
 function extra(s) {
   const m = morning(), see = '<a class="btn" href="#challenges">Challenges</a>', keg = s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>', sat = new Date().getDay() === 6;
-  if (s.next !== 'challenge') return hero('Done for today', m.kind !== 'go' && !m.line ? 'Pick a challenge for tomorrow morning' : /tomorrow|ready/.test(m.line) ? `Tomorrow morning: ${m.kind === 'go' ? `${m.name}, day ${m.n}` : m.line.replace(/ (opens|is) .*/, '')}` : `Next workout: ${sat ? 'Monday' : 'tomorrow'} evening`, '', keg + see, 'jumping-jack');
+  if (s.next !== 'challenge') return hero('Done for today', m.kind !== 'go' && !m.line ? 'Pick a challenge for tomorrow morning' : /tomorrow|ready/.test(m.line) ? `Tomorrow morning: ${m.kind === 'go' ? `${m.name}, day ${m.n}` : m.line.replace(/ (opens|is) .*/, '')}` : `Next workout: ${sat ? 'Monday' : 'tomorrow'} evening`, '', keg + see, null);
   const later = s.rest ? 'Next workout: Monday evening' : 'Your workout opens at noon';
   if (m.kind === 'go') return hero(`${m.name}, day ${m.n}`, `${m.of[0].toUpperCase() + m.of.slice(1)}, about ${lengthOf(m.w)} minutes`, go('Start', 'cday', `data-k="${m.key}"`), `<a class="btn" href="#challenge-${m.key}">See the day</a>${see}`, m.w.items[0].id);
   if (m.kind === 'pick') return hero('Pick a challenge', 'Something short for the morning', '<a class="btn go" href="#challenges">Choose</a>', '', 'bicycle-crunch');
-  return hero(m.kind === 'done' ? (s.rest ? 'Done for today' : 'Done for this morning') : 'Rest day', m.kind === 'done' ? later : m.line, '', keg + see, m.kind === 'done' ? 'jumping-jack' : 'childs-pose');
+  return hero(m.kind === 'done' ? (s.rest ? 'Done for today' : 'Done for this morning') : 'Rest day', m.kind === 'done' ? later : m.line, '', keg + see, m.kind === 'done' ? null : 'childs-pose');
 }
 // Left open past noon or midnight, the page moves on to the workout for now.
 let part; const now = () => todayKey() + (new Date().getHours() < C.NOON);
