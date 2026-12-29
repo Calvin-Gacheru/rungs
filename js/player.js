@@ -4,7 +4,7 @@
 import { BY_ID } from './exercises.js';
 import * as L from './logic.js';
 import * as T from './timers.js';
-import { ours } from './coach.js';
+import { ours, isExtra } from './coach.js';
 import { swapSheet } from './edit.js';
 import * as S from './store.js';
 import * as phone from './phone.js';
@@ -186,11 +186,11 @@ export function finish() {
   <div class="row" style="margin-top:18px"><a class="btn solid" href="#today">Done</a>${shareBtn({ over: new Date(end).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), title: recs.length ? 'New personal best' : ses.name || 'Workout done', big: recs.length === 1 ? Math.max(...recs[0].sets) : a.rounds || count, unit: recs.length === 1 ? `${unit(BY_ID[recs[0].id])}, ${BY_ID[recs[0].id].name.toLowerCase()}` : `${a.rounds ? 'rounds' : 'sets'} in ${plural(Math.max(1, Math.round((end - a.start) / 6e4)), 'minute')}`, rows: ex.map(e => [BY_ID[e.id].name, top(e)]) })}<a class="btn" href="#progress-week">This week</a></div></section></div>`;
   // Offer the next rung only from the rung the person is actually on.
   const ups = () => {
-    const l = a.light || ours(a.src) ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
+    const l = a.light || ours(a.src) || isExtra(a) ? [] : ex.filter(e => st().levels[BY_ID[e.id].group] === e.id && !e.by && (L.ready(e) || ses.feel === 'easy')).map(e => [BY_ID[e.id], L.neighbour(e.id, 1, cfg())]).filter(u => u[1]);
     $('#ups').innerHTML = l.length ? `<section class="sec" style="padding-bottom:0"><h2>Ready to move up</h2>${l.map(([o, u]) => `<div class="set"><div><h3>${u.name}</h3><p class="soft small">From ${lower(o.name)}</p></div><button class="btn solid" data-do="up" data-id="${u.id}">Move up</button></div>`).join('')}</section>` : '';
   };
   ups();
-  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.src === 'morning' ? '' : ours(a.src) ? { easy: 'Next time goes up more.', right: 'Next time goes up a little.', hard: 'Next time stays where it is.' }[ses.feel] : a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung.' : 'Next week’s targets go up.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
+  $('#feel').onchange = e => { ses.feel = e.target.value; app.changed(); save(); ups(); $('#feelnote').textContent = a.src === 'morning' || isExtra(a) ? '' : ours(a.src) ? { easy: 'Next time goes up more.', right: 'Next time goes up a little.', hard: 'Next time stays where it is.' }[ses.feel] : a.mode === 'sets' ? { easy: $('#ups').innerHTML ? 'You can move up a rung.' : 'Next week’s targets go up.', right: 'Next week’s targets go up a little.', hard: 'Next week’s targets stay where they are.' }[ses.feel] : { easy: 'Next time this workout runs a little longer.', right: 'This workout stays the same length.', hard: 'Next time this workout eases off a little.' }[ses.feel]; };
   $('#note').oninput = e => { ses.note = e.target.value; save(); };
   scrollTo(0, 0); if (!app.rankUp?.(ses) && (recs.length || /Earned today|Moved up/.test(extra))) confetti();
 }
@@ -201,7 +201,7 @@ const bump = d => { const a = A(); a.value = Math.max(0, a.value + d); $('#val')
 Object.assign(act, {
   warm: () => { unlock(); A().start = now(); enter(A(), 'warm'); }, begin: () => { unlock(); A().start = now(); enter(A(), 'main'); }, cool: () => { unlock(); enter(A(), 'cool'); }, finish: () => finish(),
   alerts: b => { b.disabled = true; dispatchEvent(new CustomEvent('rungs:alerts', { detail: (ok, why) => { b.disabled = false; toast(ok ? 'Alerts are on' : why); if (!ok) return; b.remove(); const a = A(); if (a && resting(a)) arm(a); } })); },
-  leave: () => { hold(); location.hash = '#today'; }, pause: () => { hold(); player(); },
+  leave: () => { hold(); location.hash = isExtra(A() || {}) ? '#challenges' : '#today'; }, pause: () => { hold(); player(); },
   unpause: () => { unlock(); T.resume(A(), now()); save(); player(); }, resume: () => { unlock(); T.resume(A(), now()); save(); location.hash = '#workout'; },
   next: () => { const a = A(), over = T.skip(a, T.timeline(a, cfg()), now()); save(); over ? stageDone(a) : player(); },
   back: () => { const a = A(); T.back(a, T.timeline(a, cfg()), now()); spoke = null; save(); player(); }, skipstage: () => stageDone(A()),

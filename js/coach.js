@@ -44,6 +44,8 @@ export const WEEK = [
 ];
 export const dow = t => (new Date(t).getDay() + 6) % 7;
 const isMorning = x => x.src === 'morning', isMain = x => /^day:\d$/.test(x.src || '');
+// Challenges are extras: they count towards the week, ranks and the streak, but never move the coach's targets or ladders.
+export const isExtra = x => /^c:/.test(x.src || '');
 export const ours = src => src === 'morning' || /^day:\d$/.test(src || '');
 
 /* ---------- exercises someone has swapped or taken out ---------- */
@@ -104,7 +106,7 @@ function rung(name, c, now, used) {
   const { by, rungs } = LADDERS[name], ok = rungs.filter(r => usable(BY_ID[r.id], c.settings)); if (!ok.length) return null;
   let i = Math.max(0, ok.findLastIndex(r => r.need <= nums(c)[by]));
   for (const x of only(name, c.sessions).reverse()) {
-    if (x.start >= now || isMorning(x) || x.mode === 'test') continue;
+    if (x.start >= now || isMorning(x) || isExtra(x) || x.mode === 'test') continue;
     const vol = isMain(x) && WEEK[+x.src[4]].lift, e = x.ex.find(e => !e.by && !(vol && e.id === lift(vol, c)) && ok.some(r => r.id === e.id)); if (!e) continue;
     const j = ok.findIndex(r => r.id === e.id), r = ok[j]; if (!isMain(x) && j < i) break; // an old, easier workout says nothing
     i = e.sets.length >= 3 && e.sets.every(n => n >= r.hi) ? Math.min(ok.length - 1, j + 1) : x.feel === 'hard' && Math.max(...e.sets) < r.lo ? Math.max(0, j - 1) : j; break;
@@ -134,7 +136,7 @@ export function main(c, now, d = dow(now)) {
     const hard = t[0] === '!'; let [name, sets] = t.replace('!', '').split(':'), r = null; while (name && !r) { r = MIX[name] ? mixed(name, c, at, used) : rung(name, c, now, used); if (!r) name = INSTEAD[name]; }
     const to = r && stand(r.id, c, used); if (r && !to) { out.push(r.id); continue; }
     if (r && to !== r.id) { used.add(to); items.push({ ...swapIn(to, r.id, c, now), sets: +sets, ...(hard && { hard }) }); continue; }
-    if (r) { used.add(r.id); items.push({ id: r.id, sets: +sets, target: target(r.id, only(name, c.sessions.filter(x => !isMorning(x))), now, r.lo, r.hi), ...(hard && { hard }) }); }
+    if (r) { used.add(r.id); items.push({ id: r.id, sets: +sets, target: target(r.id, only(name, c.sessions.filter(x => !isMorning(x) && !isExtra(x))), now, r.lo, r.hi), ...(hard && { hard }) }); }
   }
   // The strength exercise and its partner take turns, so the same muscles get about three minutes between hard sets.
   if (items[0]?.hard) for (const it of items.slice(0, 2)) it.rest = Math.max(75, c.settings.rest);
@@ -146,7 +148,7 @@ export function main(c, now, d = dow(now)) {
 }
 // What to do in place of an exercise: itself, its swap, the nearest thing if that is already in the workout, or null when it was taken out.
 function stand(id, c, used, cardio) { const to = swapped(id, c.swaps); return to === id || !to ? to || null : !used.has(to) ? to : options(id, c, { avoid: [...used], cardio })[0]?.id || null; }
-const swapIn = (id, was, c, now) => ({ id, was, target: target(id, c.sessions.filter(x => !isMorning(x)), now, BY_ID[id].lo, BY_ID[id].hi * 2) });
+const swapIn = (id, was, c, now) => ({ id, was, target: target(id, c.sessions.filter(x => !isMorning(x) && !isExtra(x)), now, BY_ID[id].lo, BY_ID[id].hi * 2) });
 // Cardio to finish: two rounds by the clock. Every four finished, unless they felt too hard, five seconds move from rest to work.
 function finisher(w, ids, c, now) {
   const used = new Set(), items = [], done = c.sessions.filter(x => x.start < now && isMain(x) && x.feel !== 'hard' && x.ex.some(e => e.by === 'sec')).length, up = 5 * Math.min(4, Math.floor(done / 4));
@@ -189,13 +191,13 @@ export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { cons
 export const WHY = { slept: 'Overslept', busy: 'Busy', tired: 'Tired', mood: 'Not in the mood', ill: 'Ill or hurt' };
 const DATE = /^\d{4}-\d\d-\d\d$/;
 export const cleanSkips = l => (Array.isArray(l) ? l.filter(x => x && DATE.test(x.d) && Object.hasOwn(WHY, x.why)).map(x => ({ d: x.d, why: x.why, note: String(x.note || '').slice(0, 5000) })).slice(-60) : null);
-// Only the workout for now: the morning one until noon, then the main one, then kegels to end the day. Nothing has to be done first.
+// Only the workout for now: the morning one until noon, then the main one. Nothing has to be done first.
 // Sunday has no main workout, so its morning one stays all day.
 export const NOON = 12;
 export function status(c, now) {
   const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), am = t.some(isMorning), pm = t.some(isMain), rest = dow(now) > 5, early = new Date(now).getHours() < NOON;
-  const ill = !!c.skips?.some(x => x.d === k && x.why === 'ill'), kegels = !!c.kegels?.includes(k), end = early || kegels ? null : 'kegels';
-  return { am, pm, rest, early, ill, kegels, next: ill ? null : early || rest ? (am ? end : 'morning') : pm ? end : 'main' };
+  const ill = !!c.skips?.some(x => x.d === k && x.why === 'ill'), kegels = !!c.kegels?.includes(k);
+  return { am, pm, rest, early, ill, kegels, next: ill ? null : early || rest ? (am ? null : 'morning') : pm ? null : 'main' };
 }
 /* ---------- kegels: kept as a list of days, apart from workouts, so they never show in totals, shared pictures or the email ---------- */
 export const cleanKegels = l => (Array.isArray(l) ? [...new Set(l.filter(d => DATE.test(d)))].sort().slice(-1000) : null);

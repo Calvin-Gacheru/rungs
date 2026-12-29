@@ -1,7 +1,8 @@
 // Kegels: how to do them, and a quiet timer. Squeeze as the ring closes, relax as it opens. Beeps only, never the voice.
 import * as C from './coach.js';
 import { dayKey } from './logic.js';
-import { $, main, st, plural, icon, back, save, act, app } from './ui.js';
+import { $, main, st, plural, icon, save, act, app } from './ui.js';
+import { tabs } from './arena.js';
 import { unlock, beep, stayAwake } from './sound.js';
 
 const today = () => dayKey(Date.now()), READY = 5;
@@ -20,7 +21,7 @@ export const stopKegels = () => { if (live) { clearInterval(live.id); live = nul
 const SAY = { ready: 'Get ready', squeeze: 'Squeeze', relax: 'Relax', rest: 'Rest' };
 export function kegels() {
   const p = C.kegelPlan(st().kegels), done = st().kegels?.includes(today());
-  main.innerHTML = `<div class="wrap"><section class="sec">${back('today', 'Today')}<h1 style="margin-bottom:8px">Kegels</h1><p class="soft">${p.sets} sets of ${p.reps}: squeeze ${p.hold} seconds, relax ${p.hold}. About ${p.minutes} minutes.${done ? ' Done today.' : ''}</p>
+  main.innerHTML = `<div class="wrap"><section class="sec"><h1>Challenges</h1>${tabs('kegels')}<p class="soft">${p.sets} sets of ${p.reps}: squeeze ${p.hold} seconds, relax ${p.hold}. About ${p.minutes} minutes.${done ? ` Done today, ${plural(inRow(), 'day')} in a row.` : ''}</p>
     <ol class="how"><li><b>Find the muscle.</b> Squeeze as if you’re holding in wind and stopping your pee. The base of your penis pulls in slightly.</li><li><b>Only that muscle.</b> Keep your abs, bum and thighs loose, and keep breathing.</li><li><b>Let go fully.</b> Relaxing all the way counts as much as the squeeze.</li></ol>
     <p class="soft small" style="margin-top:14px">Lie down with an empty bladder at first. Later, sit or stand. If it hurts, stop and see a doctor.</p></section>
     <div class="finish"><button class="btn solid" data-do="kstart">Start</button></div></div>`;

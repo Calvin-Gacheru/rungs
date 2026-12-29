@@ -49,18 +49,18 @@ test('the fifth week halves the sets if the four before it were trained, and the
 });
 test('a short evening is the first two exercises, counts as the day, and keeps the big set growing', () => {
   for (let d = 0; d < 6; d++) { const w = C.main(me(), mon + d * D), q = C.quick(w); assert.deepEqual(q.items, w.items.slice(0, 2)); assert.ok(!q.cardio && q.src === w.src && C.minutes(q, true) <= 26, `${d} ${C.minutes(q, true)}`); }
-  const s = save(C.quick(C.main(me(), mon)), mon); assert.equal(C.status(me({ sessions: [s] }), mon + 19 * 36e5).next, 'kegels'); assert.equal(C.volume('push', me({ sessions: [s] }), mon + 7 * D), 84);
+  const s = save(C.quick(C.main(me(), mon)), mon); assert.equal(C.status(me({ sessions: [s] }), mon + 19 * 36e5).next, null); assert.equal(C.volume('push', me({ sessions: [s] }), mon + 7 * D), 84);
 });
 test('topping out a range moves up a rung, struggling moves down, and mornings change nothing', () => {
   const thu = mon + 3 * D, w = C.main(me(), thu), press = c => C.main(c, thu + 7 * D).items[0].id, at = (feel, n) => me({ sessions: [{ ...save(w, thu, feel), ex: [{ id: 'decline-pushup', sets: Array(4).fill(n) }] }] });
   assert.equal(w.items[0].id, 'decline-pushup'); assert.equal(press(at('right', 20)), 'archer-pushup'); assert.equal(press(at('right', 15)), 'decline-pushup'); assert.equal(press(at('hard', 6)), 'knee-pushup');
   assert.deepEqual(C.main(me({ sessions: [save(C.morning(me(), mon), mon)] }), mon + 5e7).items, C.main(me(), mon + 5e7).items);
 });
-test('only the workout for now: an optional morning until noon, then the main one, then kegels', () => {
+test('only the workout for now: an optional morning until noon, then the main one', () => {
   const at = (d, h) => mon + d * D + h * 36e5, am = d => save(C.morning(me(), at(d, 7)), at(d, 7)), pm = d => save(C.main(me(), at(d, 18)), at(d, 18)), s = (t, l = [], x) => C.status(me({ sessions: l, ...x }), t).next, done = { kegels: ['2026-12-28', '2027-01-03'] }, ill = { skips: [{ d: '2026-12-28', why: 'ill', note: '' }] };
-  assert.equal(s(at(0, 7)), 'morning'); assert.equal(s(at(0, 8), [am(0)]), null); assert.equal(s(at(0, 12)), 'main'); assert.equal(s(at(0, 18), [am(0)]), 'main'); assert.equal(s(at(0, 20), [pm(0)]), 'kegels'); assert.equal(s(at(0, 20), [pm(0)], done), null); assert.equal(s(at(0, 20), [], done), 'main');
+  assert.equal(s(at(0, 7)), 'morning'); assert.equal(s(at(0, 8), [am(0)]), null); assert.equal(s(at(0, 12)), 'main'); assert.equal(s(at(0, 18), [am(0)]), 'main'); assert.equal(s(at(0, 20), [pm(0)]), null); assert.equal(s(at(0, 20), [pm(0)], done), null); assert.equal(s(at(0, 20), [], done), 'main');
   assert.equal(s(at(0, 13), [], ill), null); assert.equal(s(at(1, 13), [], ill), 'main');
-  assert.equal(s(at(6, 18)), 'morning'); assert.equal(s(at(6, 18), [am(6)]), 'kegels'); assert.equal(s(at(6, 9), [am(6)]), null); assert.equal(s(at(6, 18), [am(6)], done), null);
+  assert.equal(s(at(6, 18)), 'morning'); assert.equal(s(at(6, 18), [am(6)]), null); assert.equal(s(at(6, 9), [am(6)]), null); assert.equal(s(at(6, 18), [am(6)], done), null);
 });
 test('old skipped mornings are still read, and kegels are kept as a clean list of days', () => {
   assert.equal(C.cleanSkips('x'), null); assert.deepEqual(C.cleanSkips([{ d: '2026-12-28', why: 'busy', note: 'a', z: 1 }, { d: 'x', why: 'busy' }, { d: '2026-12-28', why: 'toString' }]), [{ d: '2026-12-28', why: 'busy', note: 'a' }]);

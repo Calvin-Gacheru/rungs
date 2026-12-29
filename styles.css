@@ -293,7 +293,7 @@ dialog .row>.btn.solid{flex:1}dialog form>.btn.solid{min-height:52px}
 .alts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;width:100%;max-width:420px}.alts:empty,.stage .row:empty{display:none}
 #main .stats{padding-top:22px}
 button.back{border:0;background:none}
-@media(max-width:759px){#nav nav{grid-template-columns:repeat(3,1fr)!important}}
+@media(max-width:759px){#nav nav{grid-template-columns:repeat(4,1fr)!important}}
 
 /* Looking through and changing the plan */
 .plan li>.btn{padding:8px 14px;min-height:44px}
@@ -322,3 +322,10 @@ dialog.rankup{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;
 .kegel{min-height:100dvh;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;padding:max(14px,env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}.kegel>.icon{justify-self:start}.kegel .btn{width:100%;max-width:420px;min-height:54px}
 .kring{display:grid;place-items:center;align-self:center;width:min(320px,82vw)}.kring>*{grid-area:1/1}.kring svg{width:100%}.kring .in{transition:transform .12s linear}.kring div{display:grid;justify-items:center;color:#fff;position:relative}.kring b{font-size:24px}.kring strong{font-size:64px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
 .kdone{min-height:70dvh;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center}.kdone .btn{width:100%;max-width:420px;margin-top:16px}
+
+/* challenges */
+.clist li{border-top:1px solid var(--line)}.clist li:first-child{border-top:0}.clist a{display:grid;grid-template-columns:76px 1fr 20px;gap:14px;align-items:center;padding:9px 0;min-height:76px;color:inherit;text-decoration:none}.clist a>svg{color:var(--soft);width:20px}.clist .meter{margin:6px 0 4px}
+.clist.going{background:var(--tint);border-radius:16px;padding:4px 14px;margin-bottom:14px}@media(min-width:900px){.clist:not(.going){display:grid;grid-template-columns:1fr 1fr;column-gap:40px}}
+.lvl{margin-top:14px}.lvl .chips{display:grid;grid-template-columns:repeat(3,1fr)}.lvl .chips span{padding-inline:4px;font-size:15px}
+.days30{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:16px 0 4px}.days30 li{display:grid;place-items:center;height:32px;border-radius:8px;background:var(--fill);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.days30 .off{background:none;color:var(--soft);font-weight:500;font-size:11px}.days30 .on{background:var(--ball);color:#000}.days30 .at{background:var(--court);color:#fff}
+.dayhead{margin:18px 0 6px}
