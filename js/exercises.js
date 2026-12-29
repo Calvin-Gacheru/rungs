@@ -1,7 +1,7 @@
 // Every movement in the app, one line each:
 // id, group, name, range per set, main muscles, helping muscles, difficulty 1 to 5, kit, how, watch for, extras.
 // `lo`/`hi` are seconds when `hold` is set. Ladder order = easiest to hardest.
-// `from` marks a variation, and is the ladder rung index that unlocks it. `loud` marks jumping.
+// `iso` marks a small single-muscle exercise that isn't counted as push-ups. `from` marks a variation, and is the ladder rung index that unlocks it. `loud` marks jumping.
 export const GROUPS = {
   push: { name: 'Push-ups', muscles: 'Chest, triceps, front shoulders' },
   dips: { name: 'Dips', muscles: 'Triceps, chest, front shoulders' },
@@ -32,6 +32,7 @@ export const EXERCISES = [
   x('one-arm-pushup', 'push', 'One-arm push-up', 3, 6, 'chest triceps', 'shoulders obliques abs', 5, '', 'Feet wide, one hand under your chest, the other behind your back. Lower slowly and press up. Count reps on each side.', 'Shoulders rotating open. Do them on a raised surface first.', { side: true }),
   // Push variants
   x('wide-pushup', 'push', 'Wide push-up', 6, 12, 'chest', 'shoulders triceps', 2, '', 'Hands about one and a half shoulder widths apart. Lower with control for more chest work.', 'Going so wide your shoulders pinch.', { from: 3 }),
+  x('side-raise', 'push', 'Side raise', 12, 25, 'shoulders', 'upperback', 2, '', 'Stand tall with a full bottle in each hand. Raise your arms out to the sides to shoulder height, pause, then lower slowly. Fill bigger bottles, or load two bags, as it gets easier.', 'Swinging or shrugging. If you need to swing, use less weight.', { from: 1, iso: true }),
   x('pike-pushup', 'push', 'Pike push-up', 5, 10, 'shoulders triceps', 'upperback', 3, '', 'Hips high in an upside-down V. Lower the top of your head to the floor in front of your hands.', 'Turning it into a normal push-up. Keep your hips up.', { from: 3 }),
   x('clap-pushup', 'push', 'Explosive push-up', 4, 8, 'chest triceps', 'shoulders abs', 4, '', 'Lower under control, then press so hard your hands leave the floor. Land with soft elbows.', 'Landing on locked arms.', { from: 4, loud: true }),
 

@@ -21,30 +21,25 @@ const LADDERS = {
   shoulders: L('push', 'shoulder-tap:0:8-16 pike-pushup:8:8-16 handstand-pushup:50:3-8'),
   chin: L('pull', 'negative-pullup:0:3-8 chinup:2:3-10 close-chinup:9:6-12 commando-pullup:16:5-12 towel-pullup:22:4-10'),
   row: L('pull', 'towel-row:0:10-15 bent-row:0:8-15 table-row:4:8-15 raised-row:14:8-15'),
-  rear: L('pull', 'superman-hold:0:15-40 snow-angel:2:8-15 prone-y:5:10-20 prone-swimmer:20:10-20'),
+  rear: L('pull', 'snow-angel:0:8-15 prone-y:5:10-20 prone-swimmer:20:10-20'),
   single: L('squat', 'assisted-squat:0:10-15 split-squat:15:8-15 bulgarian-squat:30:10-18 shrimp-squat:100:5-10 pistol-squat:150:4-10'),
-  lunge: L('squat', 'reverse-lunge:0:8-14 walking-lunge:25:10-18 jumping-lunge:80:6-14'),
   hinge: L('squat', 'glute-bridge:0:12-20 single-bridge:20:10-16 hamstring-curl:30:6-12 nordic-negative:120:3-8'),
-  calf: L('squat', 'calf-raise:0:15-25 single-calf:25:12-20'),
   hang: L('pull', 'reverse-crunch:0:8-15 leg-raise:3:8-15 hanging-knee-raise:8:8-15 hanging-leg-raise:15:6-14'),
   brace: L('push', 'dead-bug:0:6-12 plank:8:30-60 hollow-hold:15:20-50 hollow-rock:35:10-25'),
 };
-// These stay for four weeks, then change: enough variety to reach the whole muscle, without swapping so often that nothing improves.
-const MIX = {
-  pushmix: ['hindu-pushup:6-15', 'staggered-pushup:6-12', 'spiderman-pushup:5-10', 't-pushup:5-10'],
-  side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'side-plank:20-45'],
-  legmix: ['step-up:10-18', 'single-deadlift:8-15', 'curtsy-lunge:8-14'],
-}, EASY = { pushmix: 'knee-pushup:6-12' };
+// Exercises outside the ladders. Ones with a choice stay for four weeks, then change.
+const MIX = { side: ['side-dip:8-18', 'bicycle-crunch:12-25', 'side-plank:20-45'], raise: ['side-raise:12-25'] };
 const INSTEAD = { heavypull: 'row', chin: 'row', row: 'rear', hang: 'brace' }; // with no bar or table
 
-// Monday to Saturday. `*push` is the big set of the week for that lift, and `!` marks a strength exercise with long rests. Exercises run in pairs that work different muscles, so one part rests while the other works.
+// Monday to Saturday, five exercises at most, so an evening never feels like a list. `*push` is the big set of the week for that lift, 
+// `!` marks a strength exercise with long rests, and `squats` is plain squats for reps. Exercises run in pairs that work different muscles, so one part rests while the other works.
 export const WEEK = [
-  { name: 'Push-up day', plan: '*push row:3 single:3 shoulders:3 hinge:3 hang:3 rear:3 brace:2', lift: 'push' },
-  { name: 'Pull strength', plan: '!heavypull:4 narrow:3 row:3 side:3 chin:3 brace:2 hang:3', cardio: 'shadow-boxing jump-squat skipping burpee' },
-  { name: 'Squat day', plan: '*squat chin:3 shoulders:3 calf:3 rear:3 side:3 pushmix:3 brace:2', lift: 'squat' },
-  { name: 'Push and core', plan: 'press:4 row:3 narrow:3 hang:3 pushmix:3 brace:2 side:3', cardio: 'skipping burpee shadow-boxing jump-squat' },
-  { name: 'Pull-up day', plan: '*pull pushmix:3 row:3 hinge:3 calf:3 hang:3 brace:2', lift: 'pull', cardio: 'shadow-boxing burpee skipping high-knees' },
-  { name: 'Push and leg strength', plan: '!heavypush:4 !heavyleg:4 shoulders:3 legmix:3 row:3 hinge:3 calf:3' },
+  { name: 'Chest and shoulders', plan: '*push row:4 raise:3 hang:3 single:3', lift: 'push' },
+  { name: 'Arms and back', plan: '!heavypull:4 narrow:4 chin:3 side:3', cardio: 'shadow-boxing jump-squat skipping burpee' },
+  { name: 'Legs and shoulders', plan: '*squat shoulders:3 hinge:3 chin:3 side:3', lift: 'squat' },
+  { name: 'Chest and abs', plan: 'press:4 row:4 narrow:3 hang:3 raise:3', cardio: 'skipping burpee shadow-boxing jump-squat' },
+  { name: 'Back and legs', plan: '*pull squats:4 raise:3 side:3', lift: 'pull', cardio: 'shadow-boxing burpee skipping high-knees' },
+  { name: 'Full strength', plan: '!heavypush:4 !heavyleg:4 chin:3 shoulders:3 hinge:3' },
 ];
 export const dow = t => (new Date(t).getDay() + 6) % 7;
 const isMorning = x => x.src === 'morning', isMain = x => /^day:\d$/.test(x.src || '');
@@ -79,7 +74,7 @@ function plainLift(k, c) {
 const sum = l => l.reduce((a, b) => a + b, 0), days = 864e5;
 // Total reps for the big day: about 5% more than last time, 8% if it felt easy. It holds when it felt too hard or was cut
 // short, and steps back after two weeks away.
-const SEED = { push: 4, squat: 2.5, pull: 2.5 }, GROW = { easy: 1.08, hard: 1 };
+const SEED = { push: 4, squat: 4, pull: 2.5 }, GROW = { easy: 1.08, hard: 1 };
 export function volume(k, c, now) {
   const id = lift(k, c), day = `day:${WEEK.findIndex(d => d.lift === k)}`, seed = Math.max(12, Math.round((nums(c)[k] || 5) * SEED[k]));
   const past = c.sessions.filter(x => x.src === day && x.start < now).map(x => ({ x, n: sum(x.ex.find(e => e.id === id && !e.by)?.sets || []) })).filter(p => p.n).slice(-3); if (!past.length) return seed;
@@ -116,18 +111,18 @@ function rung(name, c, now, used) {
 }
 const weekNo = now => Math.round((weekStart(now) - new Date(2026, 11, 28)) / (7 * days));
 function mixed(name, c, now, used) {
-  if (EASY[name] && nums(c).push < 8) { const [id, r] = EASY[name].split(':'), [lo, hi] = r.split('-').map(Number); if (!used.has(id)) return { id, lo, hi }; }
   const l = MIX[name].map(t => { const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, lo, hi }; }).filter(r => usable(BY_ID[r.id], c.settings) && !used.has(r.id));
-  const k = Math.floor(weekNo(now) / 4) + (name === 'legmix' ? 0 : dow(now)); return l[((k % l.length) + l.length) % l.length] || null;
+  const k = Math.floor(weekNo(now) / 4) + dow(now); return l[((k % l.length) + l.length) % l.length] || null;
 }
 
 /* ---------- the workouts ---------- */
-// c = { sessions, settings, coach, swaps, skips }. Returns what the player runs.
+// c = { sessions, settings, coach, swaps, skips, kegels }. Returns what the player runs.
 export function main(c, now, d = dow(now)) {
   const W = WEEK[d]; if (!W) return null; const used = new Set(W.lift ? [lift(W.lift, c)] : []), items = [];
   const out = [], at = weekStart(now) + d * days + days / 2; // the same all day, and the same when looking ahead
   for (const t of W.plan.split(' ')) {
     if (t[0] === '*') { items.push(big(t.slice(1), c, now)); continue; }
+    if (t.startsWith('squats:')) { const id = lift('squat', c); if (!used.has(id)) { used.add(id); items.push({ id, sets: +t.slice(7), target: Math.min(60, Math.round(most('squat', c, now) * .6)), ...lead('squat', c) }); } continue; }
     const hard = t[0] === '!'; let [name, sets] = t.replace('!', '').split(':'), r = null; while (name && !r) { r = MIX[name] ? mixed(name, c, at, used) : rung(name, c, now, used); if (!r) name = INSTEAD[name]; }
     const to = r && stand(r.id, c, used); if (r && !to) { out.push(r.id); continue; }
     if (r && to !== r.id) { used.add(to); items.push({ ...swapIn(to, r.id, c, now), sets: +sets, ...(hard && { hard }) }); continue; }
@@ -151,17 +146,17 @@ function finisher(w, ids, c, now) {
   if (items.length) w.cardio = { items, spec: { rounds: 2, work: 30 + up, rest: 30 - up, roundRest: 45, ready: 20 } };
 }
 export const cardioMinutes = w => (w.cardio ? Math.round(w.cardio.spec.rounds * w.cardio.items.length * (w.cardio.spec.work + w.cardio.spec.rest) / 60) : 0);
-// Short, and easy enough to leave the evening alone. Mostly abs: three exercises for the front, the lower part and the sides, taking
-// turns with push-ups, a few pull-ups and a few squats. Abs climb through their range week by week, and the lifts are sized from their bests.
+// Short, and easy enough to leave the evening alone: a few pull-ups, push-ups, then abs. No legs, no cardio, and everything standing comes
+// before everything lying down, because getting up and down early in the day can make people light-headed. Abs climb week by week.
 const DAWN = [
   ['First light', 'reverse-crunch:12-25 bicycle-crunch:12-25 plank:40-90', 'diamond-pushup*.45', 'pullup'],
-  ['Daybreak', 'leg-raise:10-20 side-plank:20-45 toe-touch:12-25', 'pushup*.65', 'chinup'],
+  ['Daybreak', 'leg-raise:10-20 side-plank:20-45 toe-touch:12-25', 'pushup*.7', 'chinup'],
   ['Sunrise', 'hollow-hold:20-50 russian-twist:12-25 reverse-crunch:12-25', 'staggered-pushup*.35', 'pullup'],
-  ['Early bird', 'leg-raise:10-20 mountain-climber:15-30 crunch:15-30', 'pushup*.65', 'pullup'],
-  ['Wake-up call', 'flutter-kick:25-50 side-dip:10-20 plank-tap:12-25', 'hindu-pushup*.5', 'chinup'],
-  ['Rise and shine', 'hollow-hold:20-50 bicycle-crunch:12-25 toe-touch:12-25', 'pushup*.65', 'close-chinup'],
+  ['Early bird', 'leg-raise:10-20 heel-tap:15-30 crunch:15-30', 'pushup*.7', 'pullup'],
+  ['Wake-up call', 'flutter-kick:25-50 side-dip:10-20 crunch:15-30', 'hindu-pushup*.5', 'chinup'],
+  ['Rise and shine', 'hollow-hold:20-50 bicycle-crunch:12-25 toe-touch:12-25', 'pushup*.7', 'close-chinup'],
 ], SUNDAY = ['Slow Sunday', 'leg-raise:10-20 side-plank:20-45 plank:40-90', 'pushup*.75', 'pullup'];
-const EDGE = { squat: [6, 40], push: [3, 40], pull: [2, 10] }, GENTLE = ['dead-bug:6-12', 'crunch:10-20', 'plank:20-45', 'heel-tap:10-20'];
+const EDGE = { push: [3, 40], pull: [2, 10] }, GENTLE = ['dead-bug:6-12', 'crunch:10-20', 'plank:20-45', 'heel-tap:10-20'];
 export function morning(c, now, d = dow(now)) {
   // Every week starts one further along, so no weekday always gets the same one. Sunday, with no evening, has its own.
   const [name, core, push, pull] = d > 5 ? SUNDAY : DAWN[(((d + weekNo(now)) % 6) + 6) % 6], used = new Set(), out = [], dawn = c.sessions.filter(isMorning);
@@ -172,29 +167,32 @@ export function morning(c, now, d = dow(now)) {
     const to = stand(id, c, used); if (!to) { out.push(id); return null; }
     used.add(to); return to === id ? { id, sets, target: reps(share) } : { ...swapIn(to, id, c, now), sets };
   };
-  const [p, share] = push.split('*'), lifts = [big('push', p, +share, .6, 3, nums(c).push < 8), big('pull', pull, .33, .33, 2, !c.settings.bar || nums(c).pull < 3), big('squat', 'squat', .4, .4, 2)];
+  const [p, share] = push.split('*'), lifts = [big('pull', pull, .33, .33, 3, !c.settings.bar || nums(c).pull < 3), big('push', p, +share, .6, 4, nums(c).push < 8)];
   const abs = core.split(' ').map(t => {
     if (nums(c).push < 8 && BY_ID[t.split(':')[0]].level > 2) t = GENTLE.find(g => !used.has(g.split(':')[0]) && !core.includes(g.split(':')[0]));
     const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number), to = stand(id, c, used); if (!to) { out.push(id); return null; }
     used.add(to); return { id: to, sets: 3, target: to === id ? target(id, dawn, now, lo, hi) : target(to, dawn, now, BY_ID[to].lo, BY_ID[to].hi * 2), ...(to !== id && { was: id }) };
   });
-  const items = abs.flatMap((x, i) => [x, lifts[i]]).filter(Boolean);
+  const items = [...lifts, ...abs].filter(Boolean);
   return { name, src: 'morning', focus: 'full', mode: 'sets', rest: 15, short: true, auto: true, items, ...(out.length && { out }) };
 }
 export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60) + cardioMinutes(w);
-// Skipping a morning takes a reason and 200 words, so that doing it is easier. Being ill or hurt takes none, but closes the evening too.
-export const WHY = { slept: 'Overslept', busy: 'Busy', tired: 'Tired', mood: 'Not in the mood', ill: 'Ill or hurt' }, WORDS = 200;
-// The same word counts ten times at most, so one word over and over doesn't get there.
-export function words(text) { const n = {}; let all = 0; for (const w of String(text).toLowerCase().match(/[\p{L}\p{N}’']+/gu) || []) if ((n[w] = (n[w] || 0) + 1) <= 10) all++; return all; }
-export const cleanSkips = l => (Array.isArray(l) ? l.filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d) && Object.hasOwn(WHY, x.why)).map(x => ({ d: x.d, why: x.why, note: String(x.note || '').slice(0, 5000) })).slice(-60) : null);
-// Only the workout for now: the morning one, then from noon the main one, which stays shut until the morning is done or skipped.
+// Days off. Only 'ill' can be added now; the other reasons are kept for days skipped before mornings became optional.
+export const WHY = { slept: 'Overslept', busy: 'Busy', tired: 'Tired', mood: 'Not in the mood', ill: 'Ill or hurt' };
+const DATE = /^\d{4}-\d\d-\d\d$/;
+export const cleanSkips = l => (Array.isArray(l) ? l.filter(x => x && DATE.test(x.d) && Object.hasOwn(WHY, x.why)).map(x => ({ d: x.d, why: x.why, note: String(x.note || '').slice(0, 5000) })).slice(-60) : null);
+// Only the workout for now: the morning one until noon, then the main one, then kegels to end the day. Nothing has to be done first.
 // Sunday has no main workout, so its morning one stays all day.
 export const NOON = 12;
 export function status(c, now) {
   const k = dayKey(now), t = c.sessions.filter(x => dayKey(x.start) === k), am = t.some(isMorning), pm = t.some(isMain), rest = dow(now) > 5, early = new Date(now).getHours() < NOON;
-  const skip = c.skips?.find(x => x.d === k) || null, ill = skip?.why === 'ill', shut = !early && !rest && !am && !pm && !skip;
-  return { am, pm, rest, early, skip, ill, shut, next: ill ? null : early || rest ? (am || skip ? null : 'morning') : pm ? null : shut ? 'morning' : 'main' };
+  const ill = !!c.skips?.some(x => x.d === k && x.why === 'ill'), kegels = !!c.kegels?.includes(k), end = early || kegels ? null : 'kegels';
+  return { am, pm, rest, early, ill, kegels, next: ill ? null : early || rest ? (am ? end : 'morning') : pm ? end : 'main' };
 }
+/* ---------- kegels: kept as a list of days, apart from workouts, so they never show in totals, shared pictures or the email ---------- */
+export const cleanKegels = l => (Array.isArray(l) ? [...new Set(l.filter(d => DATE.test(d)))].sort().slice(-1000) : null);
+// Three sets of ten. Squeeze and relax for five seconds each, then a second longer after every seven days, up to ten.
+export const kegelPlan = days => { const hold = Math.min(10, 5 + Math.floor((days?.length || 0) / 7)); return { sets: 3, reps: 10, hold, rest: 20, minutes: Math.round((60 * hold + 40) / 60) }; };
 
 /* ---------- numbers to aim for ---------- */
 // The whole week as planned on its first morning, counted the same way as real workouts.
@@ -204,6 +202,6 @@ export function weekPlan(c, wk) {
   return totals(l, wk, shiftWeek(wk, 1) + days);
 }
 // Reps of one lift: this week, and the most in a single workout.
-const KIN = { push: e => e.group === 'push' && !e.hold, pull: e => e.group === 'pull' && !e.hold && e.id !== 'scap-pull', squat: e => /squat/.test(e.id) && !e.hold };
+const KIN = { push: e => e.group === 'push' && !e.hold && !e.iso, pull: e => e.group === 'pull' && !e.hold && e.id !== 'scap-pull', squat: e => /squat/.test(e.id) && !e.hold };
 export const reps = (k, x) => sum(x.ex.filter(e => KIN[k](BY_ID[e.id]) && e.by !== 'sec').map(e => sum(e.sets) * (BY_ID[e.id].side ? 2 : 1)));
 export const road = sessions => Object.keys(NAMES).map(k => ({ k, name: NAMES[k], n: Math.max(0, ...sessions.map(x => reps(k, x))) }));

@@ -34,7 +34,7 @@ test('climbing lists new ranks before small steps, and the whole rank is the mid
   const a = R.ranks([w({ pushup: [20], pullup: [9], squat: [40], plank: [60] })]); assert.equal(a.all, 2); const b = R.ranks([w({ pushup: [33], pullup: [11], squat: [40], plank: [60] })]), c = R.climbed(a, b);
   assert.deepEqual(c.map(x => [x.k, x.rank]), [['push', true], ['all', false], ['pull', false]].filter(x => c.some(y => y.k === x[0]))); assert.equal(c[0].k, 'push');
 });
-test('the day streak forgives an explained skip and an ill day, but not a plain miss', () => {
+test('the day streak forgives a rest day, but not a plain miss', () => {
   const s = l => l.map(d => ({ start: mon + d * D })), k = d => ({ d: dayKey(mon + d * D), why: 'busy' }), f = (l, skips, now = 0) => R.dayStreak(s(l), skips, mon + now * D, dayKey);
   assert.deepEqual(f([-2, -1, 0]), { n: 3, best: 3, today: true }); assert.deepEqual(f([-2, -1]), { n: 2, best: 2, today: false }); assert.equal(f([-3, -2]).n, 0); assert.equal(f([-3, -2]).best, 2);
   assert.equal(f([-3, -1, 0], [k(-2)]).n, 3); assert.equal(f([-3, -1, 0], [k(-2)]).best, 3); assert.equal(f([-1], [k(0)]).n, 1); assert.equal(f([], []).n, 0); assert.equal(f([0, 0]).n, 1);
