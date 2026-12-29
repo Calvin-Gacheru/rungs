@@ -24,6 +24,17 @@ export function challenges(kind) {
     : `${going.length ? `<ul class="clist going">${going.map(({ r, x, p }) => row(x, `<p class="small">Day ${p.next} of 30, ${H.LEVELS[r.level].toLowerCase()}</p><div class="meter"><i style="width:${p.count / H.WORKDAYS.length * 100}%"></i></div><p class="soft small">${p.ready ? 'Ready' : `Opens ${when(p.open)}`}</p>`)).join('')}</ul>` : ''}
       <ul class="clist">${H.MONTHS.filter(x => !going.some(g => g.x === x)).map(x => row(x, `<p class="soft small">${list.some(l => l.x === x) ? 'Finished' : x.about}</p>`)).join('')}</ul>`}</section></div>`;
 }
+// What the morning is for: the 30-day challenge that is ready, a rest day, or choosing one. Squats and jumps come last, because they
+// are the ones that make people light-headed early in the day.
+const HARD = ['squats', 'cardio', 'full'];
+export function morning() {
+  const l = runs().map(r => ({ r, x: H.C_BY_ID[r.id], p: H.progress(r, st().sessions, today()) })).filter(o => !o.p.over).sort((a, b) => HARD.includes(a.x.id) - HARD.includes(b.x.id));
+  const did = st().sessions.findLast(s => H.parse(s.src) && dayKey(s.start) === today()), now = l.find(o => o.p.ready), next = l.toSorted((a, b) => (a.p.open < b.p.open ? -1 : 1))[0];
+  const line = next ? `${next.x.name}, day ${next.p.next} ${next.p.ready ? 'is ready' : `opens ${when(next.p.open)}`}` : '';
+  if (did) return { kind: 'done', line }; if (now) return { kind: 'go', key: now.r.id, name: now.x.name, n: now.p.next, w: H.day(now.x, now.r.level, now.p.next, cfg()), of: H.LEVELS[now.r.level].toLowerCase() };
+  return next ? { kind: 'rest', line } : { kind: 'pick', line };
+}
+export const lengthOf = w => length(w);
 let level = null, open = null;
 const plan = w => `<ol class="plan">${w.items.map(it => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${w.mode === 'circuit' ? `${w.spec.work} seconds` : w.mode === 'tabata' ? '20 seconds' : it.max ? 'As many as you can'.replace('many', BY_ID[it.id].hold ? 'long' : 'many') : dose(w, it)}</p>${it.was ? `<p class="soft small">Instead of ${BY_ID[it.was].name}</p>` : ''}</div></li>`).join('')}</ol>`;
 export function challenge(k) {
@@ -35,7 +46,7 @@ export function challenge(k) {
   const line = one ? (t.best !== null ? `Your best: ${say(x, t.best)}` : t.n ? `Done ${t.n === 1 ? 'once' : `${t.n} times`}` : x.about) : p?.over ? 'Finished. All 30 days.' : mine ? `${p.count} of ${H.WORKDAYS.length} workouts done` : x.about;
   main.innerHTML = `<div class="wrap"><section class="sec">${back(one ? 'challenges-once' : 'challenges', 'Challenges')}<h1 style="margin-bottom:8px">${one ? x.name : `30 days: ${x.name}`}</h1><p class="soft">${line}</p>
     ${x.levels.length > 1 ? `<form id="lvl" class="lvl"><fieldset><legend class="sr">Level</legend><div class="chips">${chips('lvl', H.LEVELS.map((l, i) => [i, l]), level)}</div></fieldset></form>` : ''}${grid}
-    ${w ? `<h2 class="dayhead">${one ? '' : `Day ${n}. `}${w.mode === 'sets' && w.items[0].max ? 'One set' : `About ${length(w)} minutes`}</h2>${plan(w)}` : ''}
+    ${w ? `<h2 class="dayhead">${one ? '' : `Day ${n}. `}${w.mode === 'sets' && w.items[0].max ? 'One set' : `About ${length(w)} minutes`}</h2>${HARD.includes(x.id) ? '<p class="soft small">Best in the evening. Squats and jumps can make you light-headed early in the day.</p>' : ''}${plan(w)}` : ''}
     ${mine ? `<button class="link" data-do="${p.over ? 'cagain' : 'cquit'}">${p.over ? 'Start again from day 1' : 'Leave this challenge'}</button>` : ''}</section>
     ${w ? `<div class="finish"><button class="btn solid" data-do="cgo">${one ? 'Start' : mine && !p.ready ? `Day ${n} opens ${when(p.open)}. Start anyway` : `Start day ${n}`}</button></div>` : ''}</div>`;
   if ($('#lvl')) $('#lvl').onchange = e => { level = +e.target.value; if (mine) { mine.level = level; app.changed(); save(); } app.render(false); $(`#lvl input[value="${level}"]`)?.focus(); };
@@ -43,6 +54,7 @@ export function challenge(k) {
 }
 const put = l => { st().challenges = H.cleanRuns(l); app.changed(); save(); };
 Object.assign(act, {
+  cday: b => { const r = runOf(b.dataset.k); if (r) start(H.day(H.C_BY_ID[r.id], r.level, H.progress(r, st().sessions, today()).next, cfg())); },
   cgo: () => { const x = H.C_BY_ID[open]; if (open[0] === 'o') return start(H.once(x, level, cfg(), x.by === 'best' ? best(x.levels[0], st().sessions) : 0));
     if (!runOf(open)) put([...runs(), { id: open, level, from: Date.now() }]); const r = runOf(open); start(H.day(x, r.level, H.progress(r, st().sessions, today()).next, cfg())); },
   cquit: () => confirmBox('Leave this challenge?', 'Your workouts stay in your history. Starting it again begins at day 1.', 'Leave', () => { const k = open; put(runs().filter(r => r.id !== k)); location.hash = '#challenges'; app.render(); }),
