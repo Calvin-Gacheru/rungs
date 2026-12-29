@@ -6,12 +6,13 @@ import { figure } from './figure.js';
 import { start, dose } from './player.js';
 import { swapSheet, swap } from './edit.js';
 import { streakBtn } from './rankview.js';
-import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, sheet, back, act, app } from './ui.js';
+import { ring } from './kegel.js';
+import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, sheet, back, save, confirmBox, act, app } from './ui.js';
 
 let week = false;
 addEventListener('hashchange', () => { week = false; });
 export const todayKey = () => L.dayKey(Date.now());
-export const coached = () => ({ sessions: st().sessions, settings: cfg(), coach: st().coach, swaps: st().swaps, skips: st().skips });
+export const coached = () => ({ sessions: st().sessions, settings: cfg(), coach: st().coach, swaps: st().swaps, skips: st().skips, kegels: st().kegels });
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], noon = k => new Date(`${k}T12:00`).getTime();
 const shift = (k, n) => { const d = new Date(noon(k)); d.setDate(d.getDate() + n); return L.dayKey(d); };
 const build = (k, t = Date.now()) => (k === 'morning' ? C.morning : C.main)(coached(), t);
@@ -25,7 +26,7 @@ function strip() {
 }
 // The whole day on one phone screen. Tapping the date shows the week.
 const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span>${streakBtn()}<button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
-  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
+  <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${id ? figure(id, { move: true, label: BY_ID[id].name }) : `<div class="fig kg">${ring()}</div>`}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`;
 const mins = w => C.minutes(w, cfg().guide && !w.short);
 function sum(w) {
@@ -35,11 +36,12 @@ function sum(w) {
 export function today() {
   const running = st().active, s = C.status(coached(), Date.now()); let top;
   if (running) top = hero(esc(running.name || 'Your workout'), 'Paused', go('Resume workout', 'resume'), '<button class="btn" data-do="discard">Discard</button>', BY_ID[running.items[0].id] ? running.items[0].id : 'pushup');
+  else if (s.next === 'kegels') { const k = C.kegelPlan(st().kegels); top = hero('Kegels', `${k.sets} sets of ${k.reps}, about ${k.minutes} minutes`, '<a class="btn go" href="#kegels">Start</a>', '', null); }
   else if (s.next) {
     const w = build(s.next);
-    top = hero(w.name, s.shut ? 'Do this first. It opens your evening workout.' : sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.shut ? '<a class="btn" href="#skip">Skip</a>' : ''}`, w.items[0].id);
-  } else if (s.ill) top = hero('Rest today', 'Get well. Your next workout opens tomorrow.', '', '<button class="btn" data-do="unskip">Train after all</button>', 'childs-pose');
-  else top = s.early && !s.rest && !s.pm ? hero('Done for this morning', 'Your next workout opens at noon', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack') : hero('Done for today', 'Your next workout opens tomorrow', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack');
+    top = hero(w.name, sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.early || s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>'}`, w.items[0].id);
+  } else if (s.ill) top = hero('Rest today', 'Get well. Your next workout opens tomorrow.', '', '<button class="btn" data-do="unrest">Train after all</button>', 'childs-pose');
+  else top = s.early ? hero('Done for this morning', s.rest ? 'Kegels open at noon' : 'Your next workout opens at noon', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack') : hero('Done for today', 'Your next workout opens tomorrow', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack');
   part = now();
   const below = running ? '' : (app.notices?.() || '').trim();
   main.innerHTML = below ? `${top}<div class="wrap">${below}</div>` : top;
@@ -56,7 +58,8 @@ export function session() {
   main.innerHTML = `<div class="wrap"><section class="sec">${back('today', 'Today')}<h1 style="margin-bottom:8px">${w.name}</h1><p class="soft" style="margin-bottom:14px">About ${mins(w)} minutes</p>
     <ol class="plan">${w.items.map((it, i) => row(it, i, dose(w, it))).join('')}</ol>
     ${w.cardio ? `<h2 style="margin:26px 0 10px">Cardio</h2><ol class="plan">${w.cardio.items.map((it, i) => row(it, `c${i}`, `${w.cardio.spec.rounds} × ${w.cardio.spec.work} seconds`)).join('')}</ol>` : ''}
-    ${w.out ? `<h2 style="margin:26px 0 4px">Removed</h2>${w.out.map(id => `<div class="set"><h3>${BY_ID[id].name}</h3><button class="btn" data-do="putback" data-id="${id}">Put back</button></div>`).join('')}` : ''}</section>
+    ${w.out ? `<h2 style="margin:26px 0 4px">Removed</h2>${w.out.map(id => `<div class="set"><h3>${BY_ID[id].name}</h3><button class="btn" data-do="putback" data-id="${id}">Put back</button></div>`).join('')}` : ''}
+    <button class="link" style="margin-top:14px" data-do="rest">Ill or hurt? Rest today</button></section>
     <div class="finish"><button class="btn solid" data-do="coach" data-k="${k}">Start</button></div></div>`;
   return true;
 }
@@ -65,7 +68,9 @@ Object.assign(act, {
   swap: b => { const c = b.dataset.i[0] === 'c', l = c ? shown.cardio.items : shown.items; swapSheet(l[+b.dataset.i.replace('c', '')], { cardio: c, avoid: l.map(x => x.id), done: () => app.render(false) }); },
   putback: b => { swap(b.dataset.id, b.dataset.id); app.render(false); },
   coach: b => start(build(b.dataset.k)),
+  rest: () => confirmBox('Rest today?', 'Your streak stays as it is. You can change your mind.', 'Rest', () => { const d = todayKey(); st().skips = C.cleanSkips([...(st().skips || []).filter(x => x.d !== d), { d, why: 'ill' }]); app.changed(); save(); location.hash = '#today'; }),
+  unrest: () => { st().skips = (st().skips || []).filter(x => x.d !== todayKey()); app.changed(); save(); app.render(); },
   day: b => { const k = b.dataset.day, ss = st().sessions.filter(x => L.dayKey(x.start) === k);
     const skip = st().skips?.find(x => x.d === k);
-    sheet(niceDay(noon(k)), `${skip ? `<div class="prose" style="margin-top:14px"><h3>Morning skipped: ${C.WHY[skip.why].toLowerCase()}</h3>${skip.note ? `<p class="soft" style="white-space:pre-wrap">${esc(skip.note)}</p>` : ''}</div>` : ''}${ss.length ? app.dayList(ss) : skip ? '' : `<p style="margin-top:14px">${k > todayKey() ? 'Opens on the day' : k === todayKey() ? 'Nothing logged yet' : 'No workout on this day'}</p>`}`); },
+    sheet(niceDay(noon(k)), `${skip ? `<div class="prose" style="margin-top:14px"><h3>${skip.why === 'ill' ? 'Rested, ill or hurt' : `Morning skipped: ${C.WHY[skip.why].toLowerCase()}`}</h3>${skip.note ? `<p class="soft" style="white-space:pre-wrap">${esc(skip.note)}</p>` : ''}</div>` : ''}${st().kegels?.includes(k) ? '<p style="margin-top:14px">Kegels done</p>' : ''}${ss.length ? app.dayList(ss) : skip || st().kegels?.includes(k) ? '' : `<p style="margin-top:14px">${k > todayKey() ? 'Opens on the day' : k === todayKey() ? 'Nothing logged yet' : 'No workout on this day'}</p>`}`); },
 });

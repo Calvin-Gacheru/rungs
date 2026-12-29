@@ -5,7 +5,7 @@ import { animate, clipFiles } from './figure.js';
 import { move } from './library.js';
 import { player, stopPlayer, wakeUp } from './player.js';
 import { today, session } from './today.js';
-import { skip } from './skip.js';
+import { kegels, stopKegels } from './kegel.js';
 import { setup, settle, dropDraft, guess, SAFETY } from './setup.js';
 import { progress, entry, notices, announce } from './progress.js';
 import { rankUp, streak } from './rankview.js';
@@ -47,12 +47,12 @@ Object.assign(act, {
 /* ---------- routes ---------- */
 function render(top = true) {
   settle(); $('.confetti')?.remove();
-  stopPlayer(); stopCharts(); stopTest(); document.body.classList.remove('playing');
+  stopPlayer(); stopCharts(); stopTest(); stopKegels(); document.body.classList.remove('playing');
   const h = location.hash.slice(1) || 'today'; let sec = h.split('-')[0];
   if (h.startsWith('move-') && BY_ID[h.slice(5)]) { move(h.slice(5)); sec = 'today'; }
   else if (h === 'workout') player();
   else if (h === 'review') { progress('week', top); sec = 'progress'; }
-  else if (h === 'skip' && st().setup && skip()) sec = 'today';
+  else if (h === 'kegels' && st().setup) { kegels(); sec = 'today'; }
   else if (h === 'session' && st().setup && session()) sec = 'today';
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9), top);

@@ -315,3 +315,10 @@ dialog.rankup{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;
 @media(prefers-reduced-motion:no-preference){.rose .badge{animation:rise .5s cubic-bezier(.2,.9,.3,1.2)}@keyframes rise{from{transform:scale(.6);opacity:0}}}
 .wrap>.head .gear.icon{color:#fff}
 @media(max-width:374px){.vol:has(.mrank){grid-template-columns:1fr}.vol:has(.mrank) .muscles{max-width:200px}}
+
+/* kegels */
+.kg{display:grid;place-items:center}.kg svg,.kdone svg{width:170px;height:170px}.kegel circle,.kg circle,.kdone circle{fill:none;stroke-width:8}.out{stroke:var(--court-deep)}.kegel .in,.kg .in,.kdone .in{fill:var(--court);stroke:none;transform-origin:center;transform-box:fill-box}
+.how{display:grid;gap:12px;margin-top:18px;counter-reset:h}.how li{border-top:1px solid var(--line);padding-top:12px}.how b{display:block}
+.kegel{min-height:100dvh;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;padding:max(14px,env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}.kegel>.icon{justify-self:start}.kegel .btn{width:100%;max-width:420px;min-height:54px}
+.kring{display:grid;place-items:center;align-self:center;width:min(320px,82vw)}.kring>*{grid-area:1/1}.kring svg{width:100%}.kring .in{transition:transform .12s linear}.kring div{display:grid;justify-items:center;color:#fff;position:relative}.kring b{font-size:24px}.kring strong{font-size:64px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+.kdone{min-height:70dvh;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center}.kdone .btn{width:100%;max-width:420px;margin-top:16px}
