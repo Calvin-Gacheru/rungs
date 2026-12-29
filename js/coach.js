@@ -151,30 +151,35 @@ function finisher(w, ids, c, now) {
   if (items.length) w.cardio = { items, spec: { rounds: 2, work: 30 + up, rest: 30 - up, roundRest: 45, ready: 20 } };
 }
 export const cardioMinutes = w => (w.cardio ? Math.round(w.cardio.spec.rounds * w.cardio.items.length * (w.cardio.spec.work + w.cardio.spec.rest) / 60) : 0);
-// Short, and easy enough to leave the evening alone: three rounds at about half of what someone can do. Each one has legs, a push, a
-// pull or back exercise and core. `exercise:lift*share` is sized from a main lift, `exercise:number` is fixed.
+// Short, and easy enough to leave the evening alone. Mostly abs: three exercises for the front, the lower part and the sides, taking
+// turns with push-ups, a few pull-ups and a few squats. Abs climb through their range week by week, and the lifts are sized from their bests.
 const DAWN = [
-  ['First light', 'reverse-lunge:squat*.25 diamond-pushup:push*.45 superman-hold:30 plank:30'],
-  ['Daybreak', 'squat:squat*.5 pushup:push*.65 chinup:pull*.35 side-plank:20'],
-  ['Sunrise', 'glute-bridge:squat*.45 staggered-pushup:push*.35 pullup:pull*.35 dead-bug:8'],
-  ['Early bird', 'sumo-squat:squat*.5 pushup:push*.65 prone-y:12 bicycle-crunch:10'],
-  ['Wake-up call', 'lateral-lunge:squat*.2 hindu-pushup:push*.5 pullup:pull*.35 mountain-climber:15'],
-  ['Rise and shine', 'squat:squat*.5 pushup:push*.65 close-chinup:pull*.3 reverse-crunch:12'],
-], SUNDAY = ['Slow Sunday', 'jumping-jack:30 squat:squat*.5 pushup:push*.75 pullup:pull*.35 plank:30'];
-const EDGE = { squat: [6, 60], push: [3, 40], pull: [2, 12] };
+  ['First light', 'reverse-crunch:12-25 bicycle-crunch:12-25 plank:40-90', 'diamond-pushup*.45', 'pullup'],
+  ['Daybreak', 'leg-raise:10-20 side-plank:20-45 toe-touch:12-25', 'pushup*.65', 'chinup'],
+  ['Sunrise', 'hollow-hold:20-50 russian-twist:12-25 reverse-crunch:12-25', 'staggered-pushup*.35', 'pullup'],
+  ['Early bird', 'leg-raise:10-20 mountain-climber:15-30 crunch:15-30', 'pushup*.65', 'pullup'],
+  ['Wake-up call', 'flutter-kick:25-50 side-dip:10-20 plank-tap:12-25', 'hindu-pushup*.5', 'chinup'],
+  ['Rise and shine', 'hollow-hold:20-50 bicycle-crunch:12-25 toe-touch:12-25', 'pushup*.65', 'close-chinup'],
+], SUNDAY = ['Slow Sunday', 'leg-raise:10-20 side-plank:20-45 plank:40-90', 'pushup*.75', 'pullup'];
+const EDGE = { squat: [6, 40], push: [3, 40], pull: [2, 10] }, GENTLE = ['dead-bug:6-12', 'crunch:10-20', 'plank:20-45', 'heel-tap:10-20'];
 export function morning(c, now, d = dow(now)) {
   // Every week starts one further along, so no weekday always gets the same one. Sunday, with no evening, has its own.
-  const [name, plan] = d > 5 ? SUNDAY : DAWN[(((d + weekNo(now)) % 6) + 6) % 6], used = new Set(), items = [], out = [];
-  for (const t of plan.split(' ')) {
-    let [id, n] = t.split(':'); const [k, share] = n.split('*'), main = share && lift(k, c);
-    // Variations are for people who have the plain movement. Everyone else, and anyone without a bar, does their own version of it.
-    const plain = share && (id === plainLift(k, c) || (k === 'push' && nums(c).push < 8) || (k === 'pull' && (!c.settings.bar || nums(c).pull < 3)));
-    const reps = share && Math.min(EDGE[k][1], Math.max(EDGE[k][0], Math.round(most(k, c, now) * (plain && id !== plainLift(k, c) ? { squat: .5, push: .6, pull: .35 }[k] : share))));
-    if (plain) { used.add(main); items.push({ id: main, sets: 3, target: reps, ...lead(k, c) }); continue; }
-    const to = stand(id, c, used); if (!to) { out.push(id); continue; }
-    used.add(to); items.push(to === id ? { id, sets: 3, target: reps || +n } : { ...swapIn(to, id, c, now), sets: 3 });
-  }
-  return { name, src: 'morning', focus: 'full', mode: 'sets', rest: 20, short: true, auto: true, items, ...(out.length && { out }) };
+  const [name, core, push, pull] = d > 5 ? SUNDAY : DAWN[(((d + weekNo(now)) % 6) + 6) % 6], used = new Set(), out = [], dawn = c.sessions.filter(isMorning);
+  // Variations are for people who have the plain movement. Everyone else, and anyone without a bar, does their own version of it.
+  const big = (k, id, share, plain, sets, easy) => {
+    const main = lift(k, c), own = id === plainLift(k, c), reps = f => Math.min(EDGE[k][1], Math.max(EDGE[k][0], Math.round(most(k, c, now) * f)));
+    if (own || easy) { used.add(main); return { id: main, sets, target: reps(own ? share : plain), ...lead(k, c) }; }
+    const to = stand(id, c, used); if (!to) { out.push(id); return null; }
+    used.add(to); return to === id ? { id, sets, target: reps(share) } : { ...swapIn(to, id, c, now), sets };
+  };
+  const [p, share] = push.split('*'), lifts = [big('push', p, +share, .6, 3, nums(c).push < 8), big('pull', pull, .33, .33, 2, !c.settings.bar || nums(c).pull < 3), big('squat', 'squat', .4, .4, 2)];
+  const abs = core.split(' ').map(t => {
+    if (nums(c).push < 8 && BY_ID[t.split(':')[0]].level > 2) t = GENTLE.find(g => !used.has(g.split(':')[0]) && !core.includes(g.split(':')[0]));
+    const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number), to = stand(id, c, used); if (!to) { out.push(id); return null; }
+    used.add(to); return { id: to, sets: 3, target: to === id ? target(id, dawn, now, lo, hi) : target(to, dawn, now, BY_ID[to].lo, BY_ID[to].hi * 2), ...(to !== id && { was: id }) };
+  });
+  const items = abs.flatMap((x, i) => [x, lifts[i]]).filter(Boolean);
+  return { name, src: 'morning', focus: 'full', mode: 'sets', rest: 15, short: true, auto: true, items, ...(out.length && { out }) };
 }
 export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60) + cardioMinutes(w);
 // Skipping a morning takes a reason and 200 words, so that doing it is easier. Being ill or hurt takes none, but closes the evening too.
