@@ -3,7 +3,7 @@
 A home calisthenics app. It gives you a workout for the time and kit you have, times your rest, logs every set, and tells you when you're ready for a harder version.
 
 - **116 exercises** in ladders from easy to hard, each with a looping clip that shows the working muscles in red, instructions, the mistake to watch for and a muscle diagram. Search and filter by muscle, kit and level.
-- **Nothing to choose.** The coach picks every workout: a different 10-minute one each morning, and a 40-minute one Monday to Saturday. Every part of the body comes up at least three times a week, and abs five.
+- **Nothing to choose.** The coach picks every workout: a different one each morning of about 14 minutes, mostly abs and push-ups, and a 40-minute one Monday to Saturday. Every part of the body comes up at least three times a week, and abs five.
 - **Strength first, twice a week.** Tuesday and Saturday open with four hard sets of about 3 to 8 reps and long rests. They have their own ladders, so they never set the targets for the longer sets.
 - **Cardio to finish, three evenings a week.** Shadow boxing, jump squats, skipping, burpees and high knees by the clock, with work slowly replacing rest.
 - **Mornings come first.** The main workout stays shut until the morning one is done, or skipped with a reason and a 200-word explanation. Being ill or hurt needs no words, and rests the whole day.

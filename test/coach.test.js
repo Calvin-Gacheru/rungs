@@ -27,7 +27,7 @@ test('each workout can be done with what someone has, and never repeats an exerc
 });
 test('main workouts take about 40 minutes and mornings about 10', () => {
   for (let d = 0; d < 6; d++) { const m = C.minutes(C.main(me(), mon + d * D), true); assert.ok(m >= 30 && m <= 45, `${d}: ${m}`); }
-  for (let d = 0; d < 7; d++) { const m = C.minutes(C.morning(me(), mon + d * D)); assert.ok(m >= 7 && m <= (d > 5 ? 14 : 12), `${d}: ${m}`); }
+  for (let d = 0; d < 7; d++) { const m = C.minutes(C.morning(me(), mon + d * D)); assert.ok(m >= 7 && m <= 15, `${d}: ${m}`); }
 });
 test('the first week holds 600 push-ups and 600 squats, and a full year climbs to 500 in one go', () => {
   const c = me(), first = C.weekPlan(c, mon); assert.ok(first.push.reps >= 600 && first.legs.reps >= 600, `${first.push.reps} ${first.legs.reps}`);
@@ -66,6 +66,12 @@ test('pairs never work the same main muscle, and no evening uses bench dips', ()
 test('exercises stay for four weeks at a time', () => {
   const ids = w => Array.from({ length: 6 }, (_, d) => C.main(me(), mon + (w * 7 + d) * D).items.map(i => i.id)).join();
   assert.equal(ids(0), ids(3)); assert.notEqual(ids(3), ids(4)); assert.equal(ids(4), ids(7));
+});
+test('mornings are mostly abs, then push-ups, with a few pull-ups and squats, and the abs climb', () => {
+  for (const [who, c] of Object.entries(people)) for (let d = 0; d < 7; d++) { const w = C.morning(c, mon + d * D), n = g => w.items.filter(i => g.includes(BY_ID[i.id].group)).reduce((a, i) => a + i.sets, 0);
+    assert.equal(n(['abs']), 9, `${who} ${d}`); assert.equal(n(['push']), 3); assert.equal(n(['legs']), 2); assert.equal(w.items.length, 6); assert.equal(new Set(w.items.map(i => i.id)).size, 6);
+    for (let i = 0; i < 6; i += 2) assert.ok(!BY_ID[w.items[i].id].main.some(m => BY_ID[w.items[i + 1].id].main.includes(m)), `${who} ${d} ${w.items[i].id}`); }
+  const a = C.morning(me(), mon), b = C.morning(me({ sessions: [save(a, mon)] }), mon + 12 * D), id = a.items[0].id, x = [7, 8, 9, 10, 11, 12].map(d => C.morning(me({ sessions: [save(a, mon)] }), mon + d * D)).flatMap(w => w.items).find(i => i.id === id); assert.ok(x.target > a.items[0].target);
 });
 test('two evenings open with hard, low-rep sets and long rests, kept apart from the other sets', () => {
   const w = [1, 5].map(d => C.main(me(), mon + d * D)), ids = w.flatMap(x => x.items.filter(i => i.hard).map(i => i.id));
