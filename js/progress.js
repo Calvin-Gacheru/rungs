@@ -1,4 +1,4 @@
-// Progress: four pages (overview, strength, goals, history), and the workout editor.
+// Progress: ranks first, then a page each for the week, goals, bests, history and photos, and the workout editor.
 import { EXERCISES, BY_ID, GROUPS, MUSCLES } from './exercises.js';
 import * as L from './logic.js';
 import * as N from './stats.js';
@@ -7,10 +7,13 @@ import { exList } from './player.js';
 import { chart, mount } from './charts.js';
 import { bodyLog, burned } from './body.js';
 import { photos, photoDue } from './photos.js';
-import { weekGoals } from './daily.js';
-import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options, sheet, saveFile, toast, save, act, app } from './ui.js';
+import { weekGoals, road } from './daily.js';
+import { rankPage, rankNews } from './rankview.js';
+import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options, sheet, saveFile, toast, save, act, app, back as back_ } from './ui.js';
 
-const TABS = [['', 'Overview'], ['strength', 'Strength'], ['goals', 'Goals'], ['history', 'History'], ['photos', 'Photos']];
+const PAGES = { week: 'This week', goals: 'Goals', strength: 'Bests and tests', history: 'History', photos: 'Photos' };
+// The goals every copy of Rungs once started with. Ones nobody changed are left out, because Road to 500 has taken their place.
+const goalsSet = () => st().goals.filter(g => !N.GOALS.some(o => o.id === g.id && o.ex === g.ex && o.sets === g.sets && o.n === g.n && o.by === g.by));
 // Each page shows one part at a time, so it fits a phone screen.
 const more = { goals: false, badges: false }; act.showmore = b => { more[b.dataset.k] = true; app.render(false); };
 const at = { week: 'goals', goals: 'goals' };
@@ -21,13 +24,14 @@ const num = n => (+n.toFixed(1)).toLocaleString(), blank = (h, p) => `<div class
 
 export function progress(tab = '', top) {
   if (top) { back = 0; month = 0; }
-  if (!TABS.some(t => t[0] === tab)) tab = '';
-  const ss = st().sessions, now = Date.now(), s = cfg();
-  main.innerHTML = `<section class="court"><div class="wrap"><div class="head" style="padding-top:28px"><h1>Progress</h1><a class="icon gear" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${tab ? '' : `<dl class="stats">
-    <div><dt>of ${s.goal} this week</dt><dd class="big">${L.daysIn(ss, L.weekStart(now), now + 1)}</dd></div><div><dt>week streak</dt><dd class="big">${L.weekStreak(ss, s.goal, now)}</dd></div><div><dt>workouts</dt><dd class="big">${ss.length}</dd></div></dl>`}
-    <nav class="subnav" aria-label="Progress pages">${TABS.map(([k, t]) => `<a href="#progress${k && `-${k}`}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div></section><div class="wrap" id="page"></div>`;
-  ({ '': overview, strength, goals, history, photos })[tab](ss, now, s);
-  $('.subnav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const ss = st().sessions, now = Date.now(), s = cfg(), page = Object.hasOwn(PAGES, tab) ? tab : '';
+  if (page) {
+    main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:0">${back_('progress', 'Progress')}<h1${['week', 'photos'].includes(page) ? ' class="sr"' : ''}>${PAGES[page]}</h1></section><div id="page"></div></div>`;
+    return { week: overview, strength, goals, history, photos }[page](ss, now, s);
+  }
+  const days = L.daysIn(ss, L.weekStart(now), now + 1), side = { week: `${plural(days, 'day')} trained`, goals: `${N.earned(ss).filter(b => b.t).length} of ${N.BADGES.length} achievements`, history: plural(ss.length, 'workout') };
+  main.innerHTML = `<div class="wrap"><div class="head" style="padding-top:28px"><h1>Progress</h1><a class="icon gear" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${rankPage(top)}
+    <nav class="menu" aria-label="More progress">${Object.entries(PAGES).map(([k, t]) => `<a href="#progress-${k}"><b>${t}</b><span class="soft">${side[k] || ''}</span>${icon('right')}</a>`).join('')}</nav></div>`;
 }
 /* ---------- overview ---------- */
 function overview(ss, now) {
@@ -58,9 +62,9 @@ function strength(ss, now, s) {
 /* ---------- goals and achievements ---------- */
 const amount = g => `${g.sets > 1 ? `${g.sets} × ` : ''}${g.n} ${g.n === 1 ? unit(BY_ID[g.ex]).replace(/^(rep|second)s/, '$1') : unit(BY_ID[g.ex])}`, lower = t => t[0].toLowerCase() + t.slice(1);
 function goals(ss, now, s) {
-  const list = [...st().goals].sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : a.id - b.id)), got = N.earned(ss), n = got.filter(b => b.t).length;
+  const list = goalsSet().sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : a.id - b.id)), got = N.earned(ss), n = got.filter(b => b.t).length;
   if (at.goals === 'body' && !s.body) at.goals = 'goals'; const v = at.goals, all = k => `<button class="btn" style="margin-top:12px" data-do="showmore" data-k="${k}">Show all</button>`;
-  $('#page').innerHTML = `<section class="sec" style="padding-bottom:0">${parts('goals', [['goals', 'Goals'], ['badges', 'Achievements'], ...(s.body ? [['body', 'Weight']] : [])])}</section>${v === 'body' ? bodyLog() : v === 'badges' ? `<section class="sec" style="padding-top:0"><p class="soft" style="margin-bottom:14px">${n} of ${got.length} earned</p><ul class="badges">${[...got].sort((a, b) => !!b.t - !!a.t || b.t - a.t).slice(0, more.badges ? 99 : Math.max(8, n + 4)).map(b => `<li class="${b.t ? 'on' : ''}"><i>${b.t ? icon('check') : ''}</i><div><h3>${b.name}</h3><p class="small soft">${b.how}${b.t ? `<br>${niceDay(b.t)}` : ''}</p></div></li>`).join('')}</ul>${more.badges ? '' : all('badges')}</section>` : `<section class="sec" style="padding-top:0"><div class="head"><h2>Goals</h2><button class="btn" data-do="goal">New</button></div>${list.length ? `<ul class="goals">${list.slice(0, more.goals ? 99 : 5).map(g => { const p = N.goalAt(g, ss), pc = Math.floor(p.done * 100), e = BY_ID[g.ex], late = !p.met && g.by < L.dayKey(now); return `<li><div class="head"><h3>${e.name}, ${amount(g)}</h3><button class="link" data-do="goal" data-id="${g.id}" aria-label="Edit goal: ${e.name}">Edit</button></div><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}" aria-label="${e.name}"><i style="width:${pc}%"></i></div><p class="soft small">${p.met ? `${icon('check')} Reached ${niceDay(p.met)}` : `${p.sets.length ? `Best: ${p.sets.join(', ')}` : 'Not tried yet'}, ${late ? 'was due' : 'by'} ${niceDay(new Date(`${g.by}T12:00`))}`}</p></li>`; }).join('')}</ul>` : '<div class="empty"><h3>No goals yet</h3><p>Your workouts fill in the progress.</p></div>'}${list.length > 5 && !more.goals ? all('goals') : ''}</section>`}`;
+  $('#page').innerHTML = `<section class="sec" style="padding-bottom:0">${parts('goals', [['goals', 'Goals'], ['badges', 'Achievements'], ...(s.body ? [['body', 'Weight']] : [])])}</section>${v === 'body' ? bodyLog() : v === 'badges' ? `<section class="sec" style="padding-top:0"><p class="soft" style="margin-bottom:14px">${n} of ${got.length} earned</p><ul class="badges">${[...got].sort((a, b) => !!b.t - !!a.t || b.t - a.t).slice(0, more.badges ? 99 : Math.max(8, n + 4)).map(b => `<li class="${b.t ? 'on' : ''}"><i>${b.t ? icon('check') : ''}</i><div><h3>${b.name}</h3><p class="small soft">${b.how}${b.t ? `<br>${niceDay(b.t)}` : ''}</p></div></li>`).join('')}</ul>${more.badges ? '' : all('badges')}</section>` : `<section class="sec" style="padding-bottom:0">${road()}</section><section class="sec"><div class="head"><h2>My goals</h2><button class="btn" data-do="goal">New</button></div>${list.length ? `<ul class="goals">${list.slice(0, more.goals ? 99 : 5).map(g => { const p = N.goalAt(g, ss), pc = Math.floor(p.done * 100), e = BY_ID[g.ex], late = !p.met && g.by < L.dayKey(now); return `<li><div class="head"><h3>${e.name}, ${amount(g)}</h3><button class="link" data-do="goal" data-id="${g.id}" aria-label="Edit goal: ${e.name}">Edit</button></div><div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}" aria-label="${e.name}"><i style="width:${pc}%"></i></div><p class="soft small">${p.met ? `${icon('check')} Reached ${niceDay(p.met)}` : `${p.sets.length ? `Best: ${p.sets.join(', ')}` : 'Not tried yet'}, ${late ? 'was due' : 'by'} ${niceDay(new Date(`${g.by}T12:00`))}`}</p></li>`; }).join('')}</ul>` : ''}${list.length > 5 && !more.goals ? all('goals') : ''}</section>`}`;
   if (v === 'body') bodyLog.mount();
 }
 function goalForm(id) {
@@ -75,7 +79,7 @@ function goalForm(id) {
 }
 /* ---------- history ---------- */
 function history(ss) {
-  $('#page').innerHTML = `<section class="sec"><div class="head"><h2>History</h2><button class="btn" data-do="add">Add</button></div>
+  $('#page').innerHTML = `<section class="sec"><div class="row" style="margin-bottom:14px"><button class="btn" data-do="add">Add a workout</button></div>
   ${ss.length ? `<ul class="log hist">${[...ss].reverse().slice(0, shown).map(x => `<li><details><summary><b>${niceDay(x.start)}</b><span>${esc(x.name || L.KINDS[x.focus])}</span></summary>${entry(x).replace(/^<li>|<\/li>$/g, '')}</details></li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : blank('No workouts yet')}</section>`;
 }
 /* ---------- messages ---------- */
@@ -89,8 +93,8 @@ export function notices() {
 // Shown on the summary after a workout: achievements and goals that this workout reached.
 export function announce(ses) {
   const all = st().sessions, before = all.filter(x => x !== ses), was = new Set(N.earned(before).filter(b => b.t).map(b => b.id));
-  const l = [...N.earned(all).filter(b => b.t && !was.has(b.id)).map(b => [b.name, b.how]), ...st().goals.filter(g => N.goalAt(g, all).met && !N.goalAt(g, before).met).map(g => ['Goal reached', `${BY_ID[g.ex].name}, ${amount(g)}`])], c = burned([ses]);
-  return `${c ? `<section class="sec" style="padding-bottom:0"><p class="soft">About ${c} calories</p></section>` : ''}${l.length ? `<section class="sec" style="padding-bottom:0"><h2>Earned today</h2><ul class="badges" style="margin-top:12px">${l.map(([a, b]) => `<li class="on"><i>${icon('check')}</i><div><h3>${a}</h3><p class="small soft">${b}</p></div></li>`).join('')}</ul></section>` : ''}`;
+  const l = [...N.earned(all).filter(b => b.t && !was.has(b.id)).map(b => [b.name, b.how]), ...goalsSet().filter(g => N.goalAt(g, all).met && !N.goalAt(g, before).met).map(g => ['Goal reached', `${BY_ID[g.ex].name}, ${amount(g)}`])], c = burned([ses]);
+  return `${rankNews(ses)}${c ? `<section class="sec" style="padding-bottom:0"><p class="soft">About ${c} calories</p></section>` : ''}${l.length ? `<section class="sec" style="padding-bottom:0"><h2>Earned today</h2><ul class="badges" style="margin-top:12px">${l.map(([a, b]) => `<li class="on"><i>${icon('check')}</i><div><h3>${a}</h3><p class="small soft">${b}</p></div></li>`).join('')}</ul></section>` : ''}`;
 }
 /* ---------- one saved workout, and its editor ---------- */
 export const entry = x => `<li><div class="head"><h3>${niceDay(x.start)}, ${L.KINDS[x.focus].toLowerCase()}</h3><button class="link" style="padding-block:0" data-do="edit" data-id="${x.id}" aria-label="Edit workout from ${niceDay(x.start)}">Edit</button></div>${x.name || x.feel ? `<p class="soft small">${[x.name && esc(x.name), x.rounds && plural(x.rounds, 'round'), x.feel && `felt ${L.FEEL[x.feel].toLowerCase()}`].filter(Boolean).join(', ')}</p>` : ''}${exList(x)}${x.mode === 'walk' ? `<p class="small">${plural(N.minutes(x), 'minute')}</p>` : ''}${x.note ? `<p class="soft note">${esc(x.note)}</p>` : ''}</li>`;

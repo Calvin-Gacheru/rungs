@@ -5,6 +5,7 @@ import * as C from './coach.js';
 import { figure } from './figure.js';
 import { start, dose } from './player.js';
 import { swapSheet, swap } from './edit.js';
+import { streakBtn } from './rankview.js';
 import { $, main, dlg, esc, st, cfg, plural, niceDay, icon, sheet, back, act, app } from './ui.js';
 
 let week = false;
@@ -23,7 +24,7 @@ function strip() {
     return `<button class="${s} ${k === t ? 'now' : ''}" data-do="day" data-day="${k}" aria-label="${d}: ${{ done: 'trained', due: 'to do today', ahead: 'planned', rest: 'no workout' }[s]}"><span>${d.slice(0, 2)}</span><i>${s === 'done' ? icon('check') : ''}</i></button>`; }).join('')}</div>`;
 }
 // The whole day on one phone screen. Tapping the date shows the week.
-const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span><button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
+const hero = (title, text, button, links, id) => `<section class="court day"><div class="wrap"><div class="head date"><button data-do="week" aria-expanded="${week}" aria-controls="week">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${icon('right')}</button><span>${streakBtn()}<button class="icon" data-do="bell" aria-label="Reminders">${icon('bell')}</button><a class="icon" href="#settings" aria-label="Settings">${icon('settings')}</a></span></div>${strip()}
   <div class="hero"><div class="t"><h1>${title}</h1><p>${text}</p></div>${figure(id, { move: true, label: BY_ID[id].name })}<div class="do">${button}<div class="row">${links}</div></div></div></div></section>`;
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`;
 const mins = w => C.minutes(w, cfg().guide && !w.short);

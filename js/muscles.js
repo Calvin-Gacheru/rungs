@@ -16,8 +16,9 @@ const BACK = {
   adductors: 'M51 112C53 114 53.5 118 54 124C53 121 51.5 116 51 112z', calves: 'M58.5 145C62 143 66 143 67.5 147C69 155 67 164 64 172H61C60 164 58 154 58.5 145z',
 };
 // `load` maps a muscle to 0..1. `label` is read out by screen readers.
-export function muscleMap(load, label) {
-  const half = (set, x) => { const g = Object.entries(set).map(([m, d]) => `<path d="${d}" style="fill-opacity:${load[m] ? (.28 + .72 * Math.min(1, load[m])).toFixed(2) : 0}"/>`).join('');
+// With `paint`, a map of muscle to colour, each muscle is filled with its own colour instead.
+export function muscleMap(load, label, paint) {
+  const half = (set, x) => { const g = Object.entries(set).map(([m, d]) => `<path d="${d}" style="${paint ? `fill:${paint[m] || 'none'};` : ''}fill-opacity:${paint ? 1 : load[m] ? (.28 + .72 * Math.min(1, load[m])).toFixed(2) : 0}"/>`).join('');
     const side = `<path class="m-body" d="${BODY}"/><g class="m-on">${g}</g>`; return `<g transform="translate(${x})">${side}<g transform="matrix(-1 0 0 1 100 0)">${side}</g></g>`; };
   return `<svg class="muscles" viewBox="4 0 192 212" role="img" aria-label="${label}">${half(FRONT, 0)}${half(BACK, 100)}<text x="50" y="208">Front</text><text x="150" y="208">Back</text></svg>`;
 }

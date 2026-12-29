@@ -9,6 +9,8 @@ A home calisthenics app. It gives you a workout for the time and kit you have, t
 - **Mornings come first.** The main workout stays shut until the morning one is done, or skipped with a reason and a 200-word explanation. Being ill or hurt needs no words, and rests the whole day.
 - **View and edit.** The workout for now, and nothing ahead of it: mornings until noon, then the main one. Swap or remove any exercise that doesn't suit. The choice holds until it is put back.
 - **Numbers that climb.** Push-ups, squats and pull-ups each have a big day that grows about 5% a week towards 500 in one workout. Other exercises move up a rung once every set reaches the top of its range.
+- **Ranks:** eight, from Ground to Orbit, for push, pull, legs, core and every muscle, on a body map. They come from your best set or best workout, count harder exercises for more, never drop, and always say what reaches the next step. 500 in one workout is the top rank for push-ups, pull-ups and squats.
+- **Day streak:** on Today. An explained skip or an ill day keeps it without adding to it.
 - **Progress:** sets by muscle, personal bests, weekly and monthly totals, goals, a four-weekly fitness test, 25 achievements, an optional weight and waist log, and CSV export. Calories are estimates.
 - **This week, against its goals:** push-ups, pull-ups, squats, abs and cardio on the Progress page, and by email each evening.
 - **Phone reminders:** a nudge on training days, one for open habits, and any habit at its own time, sent only when there is something left to do. On an iPhone, add Rungs to the Home Screen first.
@@ -65,6 +67,7 @@ The three-set, hardest-version-you-can-do idea and the paired exercises follow t
 | `workouts.js`, `programs.js`, `plan.js` | Older ready-made workouts and programs, kept so old backups still open |
 | `logic.js` | Targets, level-ups, the workout generator, and checking saved data |
 | `timers.js`, `player.js`, `sound.js` | Timed modes, the workout player, voice and beeps |
+| `ranks.js`, `rankview.js` | Rank and streak rules, and how they look |
 | `stats.js`, `charts.js`, `progress.js`, `body.js` | Progress numbers, charts and screens |
 | `setup.js`, `today.js`, `edit.js`, `skip.js` | First-run questions, the Today screen, skipping a morning, and viewing and editing the plan |
 | `review.js`, `daily.js` | The daily review as text and email, and the week's goals on Progress |
