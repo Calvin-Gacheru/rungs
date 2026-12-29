@@ -24,7 +24,7 @@ export async function photos() {
   if (!pair || pair.some(id => !list.some(p => p.id === id)) || pair[2] !== n) pair = [list[0]?.id, list.at(-1)?.id, n];
   const pick = (k, v) => `<select id="ph-${k}" aria-label="${k ? 'After' : 'Before'}">${options(list.map(p => [p.id, niceDay(new Date(`${p.d}T12:00`))]), v)}</select>`, at = id => list.find(p => p.id === id);
   page.innerHTML = `<section class="sec"><div class="head"><h2>Progress photos</h2><button class="btn ${n ? '' : 'solid'}" data-do="phadd">Add photo</button></div><input type="file" id="ph-file" accept="image/*" hidden>
-    ${n < 2 ? `<div class="empty">${n ? '<h3>Starting point saved</h3><p>Add another in a month to compare.</p>' : '<h3>No photos yet</h3><p>Once a month, in the same spot and light.</p>'}</div>`
+    ${n < 2 ? `<div class="empty lens">${icon('camera')}${n ? '<h3>Starting point saved</h3><p>Add another in a month to compare.</p>' : '<h3>No photos yet</h3><p>Once a month, in the same spot and light.</p>'}</div>`
     : `<div class="compare" id="cmp"><img src="${url(at(pair[1]))}" alt="After, ${niceDay(new Date(`${at(pair[1]).d}T12:00`))}"><img class="b" src="${url(at(pair[0]))}" alt="Before, ${niceDay(new Date(`${at(pair[0]).d}T12:00`))}"><i></i><input type="range" min="0" max="100" value="50" aria-label="Slide between before and after"></div>
       <div class="row between" style="margin-top:10px">${pick(0, pair[0])}${pick(1, pair[1])}</div>`}
     <p class="soft small" style="margin-top:14px;max-width:60ch">${icon('lock', 'inl')} Only on this phone, not in your account or backup</p></section>

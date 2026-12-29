@@ -1,4 +1,4 @@
-// Progress: ranks first, then a page each for the week, goals, bests, history and photos, and the workout editor.
+// Progress: ranks first, then a page each for the week, muscles, goals, bests, history and photos, and the workout editor.
 import { EXERCISES, BY_ID, GROUPS, MUSCLES } from './exercises.js';
 import * as L from './logic.js';
 import * as N from './stats.js';
@@ -8,10 +8,11 @@ import { chart, mount } from './charts.js';
 import { bodyLog, burned } from './body.js';
 import { photos, photoDue } from './photos.js';
 import { weekGoals, road } from './daily.js';
-import { rankPage, rankNews } from './rankview.js';
+import { rankPage, musclePage, rankNews } from './rankview.js';
 import { $, main, dlg, esc, st, cfg, plural, unit, niceDay, icon, chips, options, sheet, saveFile, toast, save, act, app, back as back_ } from './ui.js';
 
-const PAGES = { week: 'This week', goals: 'Goals', strength: 'Bests and tests', history: 'History', photos: 'Photos' };
+const PAGES = { week: 'This week', muscles: 'Muscles', goals: 'Goals', strength: 'Bests', history: 'History', photos: 'Photos' };
+const ICON = { week: 'progress', muscles: 'body', goals: 'challenges', strength: 'today', history: 'clock', photos: 'camera' };
 // The goals every copy of Rungs once started with. Ones nobody changed are left out, because Big sets has taken their place.
 const goalsSet = () => st().goals.filter(g => !N.GOALS.some(o => o.id === g.id && o.ex === g.ex && o.sets === g.sets && o.n === g.n && o.by === g.by));
 // Each page shows one part at a time, so it fits a phone screen.
@@ -27,11 +28,11 @@ export function progress(tab = '', top) {
   const ss = st().sessions, now = Date.now(), s = cfg(), page = Object.hasOwn(PAGES, tab) ? tab : '';
   if (page) {
     main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:0">${back_('progress', 'Progress')}<h1${['week', 'photos'].includes(page) ? ' class="sr"' : ''}>${PAGES[page]}</h1></section><div id="page"></div></div>`;
-    return { week: overview, strength, goals, history, photos }[page](ss, now, s);
+    return { week: overview, muscles: () => { $('#page').innerHTML = musclePage(top); }, strength, goals, history, photos }[page](ss, now, s);
   }
-  const days = L.daysIn(ss, L.weekStart(now), now + 1), side = { week: `${plural(days, 'day')} trained`, goals: `${N.earned(ss).filter(b => b.t).length} of ${N.BADGES.length} achievements`, history: plural(ss.length, 'workout') };
-  main.innerHTML = `<div class="wrap"><div class="head" style="padding-top:28px"><h1>Progress</h1><a class="icon gear" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${rankPage(top)}
-    <nav class="menu" aria-label="More progress">${Object.entries(PAGES).map(([k, t]) => `<a href="#progress-${k}"><b>${t}</b><span class="soft">${side[k] || ''}</span>${icon('right')}</a>`).join('')}</nav></div>`;
+  const days = L.daysIn(ss, L.weekStart(now), now + 1), side = { week: `${plural(days, 'day')} trained`, muscles: 'Weakest first', goals: `${N.earned(ss).filter(b => b.t).length} of ${N.BADGES.length} earned`, strength: 'Records and tests', history: plural(ss.length, 'workout'), photos: 'Once a month' };
+  main.innerHTML = `<div class="wrap"><div class="head" style="padding-top:18px"><h1>Progress</h1><a class="icon gear" href="#settings" aria-label="Settings">${icon('settings')}</a></div>${rankPage(top)}
+    <nav class="menu" aria-label="More progress">${Object.entries(PAGES).map(([k, t]) => `<a href="#progress-${k}">${icon(ICON[k])}<b>${t}</b><span>${side[k]}</span></a>`).join('')}</nav></div>`;
 }
 /* ---------- overview ---------- */
 function overview(ss, now) {
@@ -50,12 +51,12 @@ function overview(ss, now) {
 /* ---------- strength ---------- */
 function strength(ss, now, s) {
   const used = EXERCISES.filter(e => ss.some(x => x.ex.some(y => y.id === e.id && !y.by))), count = id => ss.filter(x => x.ex.some(y => y.id === id && !y.by)).length;
-  if (!used.some(e => e.id === chartId)) chartId = [...used].sort((a, b) => count(b.id) - count(a.id))[0]?.id;
+  if (!used.some(e => e.id === chartId)) chartId = used.some(e => e.id === 'pushup') ? 'pushup' : [...used].sort((a, b) => count(b.id) - count(a.id))[0]?.id;
   const best = N.bests(ss), due = N.testIn(ss, now), tests = N.TESTS.map(t => [...t, N.testHistory(t[0], ss)]).filter(t => t[3].length), e = BY_ID[chartId];
-  $('#page').innerHTML = `${used.length ? `<section class="sec"><div class="head"><h2>Best set</h2><select id="which" aria-label="Exercise">${options([...used].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]), chartId)}</select></div>${chart('c-best', N.history(chartId, ss), { name: e.name, unit: unit(e) })}</section>` : `<section class="sec">${blank('No sets yet')}</section>`}
-  <section class="sec" style="padding-top:0"><div class="head"><h2>Fitness test</h2><a class="btn ${due === null || due <= 0 ? 'solid' : ''}" href="#test">Start test</a></div><p class="soft">${due === null ? 'Push-ups, pull-ups, squats and a plank, every four weeks.' : due <= 0 ? 'Due now' : `Next in ${plural(due, 'day')}`}</p>
-    ${tests.length ? `<div class="multi">${tests.map(([id, t, u, p]) => `<div><h3>${t}</h3>${chart(`t-${id}`, p, { name: t, unit: u, h: 150 })}</div>`).join('')}</div>` : ''}</section>
-  ${best.length ? `<section class="sec" style="padding-top:0"><h2 style="margin-bottom:12px">Personal bests</h2><ul class="log pb">${best.slice(0, allBests ? 200 : 3).map(b => `<li><a href="#move-${b.id}">${BY_ID[b.id].name}</a><span class="soft small">${niceDay(b.t)}</span><strong>${b.n} ${unit(BY_ID[b.id])}</strong></li>`).join('')}</ul>${best.length > 3 && !allBests ? `<button class="btn" data-do="allbests">Show all ${best.length}</button>` : ''}</section>` : ''}`;
+  $('#page').innerHTML = `${used.length ? `<section class="sec"><div class="panel"><div class="head"><h2>Best set</h2><select id="which" aria-label="Exercise">${options([...used].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name]), chartId)}</select></div>${chart('c-best', N.history(chartId, ss), { name: e.name, unit: unit(e) })}</div></section>` : `<section class="sec">${blank('No sets yet')}</section>`}
+  <section class="sec" style="padding-top:0"><div class="panel"><div class="head"><h2>Fitness test</h2><a class="btn ${due === null || due <= 0 ? 'solid' : ''}" href="#test">Start test</a></div><p class="soft">${due === null ? 'Push-ups, pull-ups, squats and a plank, every four weeks.' : due <= 0 ? 'Due now' : `Next in ${plural(due, 'day')}`}</p>
+    ${tests.length ? `<div class="multi">${tests.map(([id, t, u, p]) => `<div><h3>${t}</h3>${chart(`t-${id}`, p, { name: t, unit: u, h: 150 })}</div>`).join('')}</div>` : ''}</div></section>
+  ${best.length ? `<section class="sec" style="padding-top:0"><h2 style="margin-bottom:12px">Personal bests</h2><ul class="tilegrid bests">${best.slice(0, allBests ? 200 : 4).map(b => `<li><a class="tile" href="#move-${b.id}"><strong>${b.n}<small>${unit(BY_ID[b.id]).replace('seconds', 's').replace(' each side', '')}</small></strong><span><b>${BY_ID[b.id].name}</b><small>${niceDay(b.t)}</small></span></a></li>`).join('')}</ul>${best.length > 4 && !allBests ? `<button class="btn" style="margin-top:12px" data-do="allbests">Show all ${best.length}</button>` : ''}</section>` : ''}`;
   if (e) mount('c-best', N.history(chartId, ss), { unit: unit(e) }); for (const [id, , u, p] of tests) mount(`t-${id}`, p, { unit: u });
   const w = $('#which'); if (w) w.onchange = () => { chartId = w.value; app.render(false); $('#which').focus(); };
 }
@@ -80,7 +81,7 @@ function goalForm(id) {
 /* ---------- history ---------- */
 function history(ss) {
   $('#page').innerHTML = `<section class="sec"><div class="row" style="margin-bottom:14px"><button class="btn" data-do="add">Add a workout</button></div>
-  ${ss.length ? `<ul class="log hist">${[...ss].reverse().slice(0, shown).map(x => `<li><details><summary><b>${niceDay(x.start)}</b><span>${esc(x.name || L.KINDS[x.focus])}</span></summary>${entry(x).replace(/^<li>|<\/li>$/g, '')}</details></li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : blank('No workouts yet')}</section>`;
+  ${ss.length ? `<ul class="log hist">${[...ss].reverse().slice(0, shown).map(x => `<li><details><summary><span class="date"><b>${new Date(x.start).getDate()}</b><small>${new Date(x.start).toLocaleDateString(undefined, { month: 'short' })}</small></span><span class="what"><b>${esc(x.name || L.KINDS[x.focus])}</b><small>${[plural(Math.max(1, Math.round((x.end - x.start) / 6e4)), 'minute'), x.ex.length && plural(x.ex.reduce((n, e) => n + e.sets.length, 0), 'set')].filter(Boolean).join(', ')}</small></span></summary>${entry(x).replace(/^<li>|<\/li>$/g, '')}</details></li>`).join('')}</ul>${ss.length > shown ? '<button class="btn" data-do="older">Show older</button>' : ''}` : blank('No workouts yet')}</section>`;
 }
 /* ---------- messages ---------- */
 export function notices() {
