@@ -39,3 +39,9 @@ test('the reminder function’s bundled copy matches the app', async () => {
   const B = await import('../supabase/functions/reminders/lib.js'), d = { habits: [h(1, 'Water'), h(2, 'Read')] };
   assert.deepEqual(B.habits(d, [], sun), M.habits(d, [], sun)); assert.deepEqual(B.train(d, [], mon), M.train(d, [], mon)); assert.deepEqual(B.habit(d, [], sun, [1]), M.habit(d, [], sun, [1])); assert.equal(typeof B.wallTime(sun, 'Africa/Nairobi'), 'number');
 });
+
+test('a push carries no Topic, which Apple can reject', async () => {
+  const e = createECDH('prime256v1'); e.generateKeys(); const real = globalThis.fetch; let got; globalThis.fetch = async (u, o) => { got = o.headers; return { ok: true, status: 201 }; };
+  try { assert.equal(await P.push({ endpoint: 'https://web.push.apple.com/x', p256dh: e.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') }, { title: 'a', body: 'b', tag: 'timer-1-0', ttl: '60' }, await P.newKeys(), 'https://example.com'), 201); } finally { globalThis.fetch = real; }
+  assert.ok(!('Topic' in got)); assert.equal(got.TTL, '60'); assert.equal(got.Urgency, 'high');
+});

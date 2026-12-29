@@ -30,7 +30,7 @@ async function fire(user: string, seq: number, i: number, at: number) {
   try {
     await new Promise(r => setTimeout(r, Math.min(20000, Math.max(0, at - Date.now()))));
     const { data: e, error } = await db.rpc('claim_timer', { who: user, s: seq, i }); if (error) throw error;
-    if (e) await tell(user, { title: e.title, body: e.body, url: '#workout', tag: `timer-${seq}-${i}`, topic: 'timer', ttl: '60' }, e.endpoint);
+    if (e) await tell(user, { title: e.title, body: e.body, url: '#workout', tag: `timer-${seq}-${i}`, ttl: '60' }, e.endpoint);
   } catch (e) { console.error('alert failed', String(e)); }
 }
 // deno-lint-ignore no-explicit-any

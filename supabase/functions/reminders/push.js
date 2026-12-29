@@ -24,8 +24,9 @@ export async function vapid(endpoint, keys, sub, now = Date.now()) {
   const head = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub })}`;
   return `vapid t=${head}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head)))}, k=${keys.pub}`;
 }
+// No Topic header: Apple turns away the whole message when it doesn't like one (BadWebPushTopic). The tag inside replaces old messages instead.
 // Returns the push service's status. 404 and 410 mean the phone no longer wants messages.
 export async function push(to, msg, keys, sub) {
-  const r = await fetch(to.endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: await vapid(to.endpoint, keys, sub), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl || 10800), Urgency: 'high', ...(msg.tag && { Topic: msg.topic || msg.tag }) }, body: await seal(JSON.stringify(msg), to.p256dh, to.auth) });
+  const r = await fetch(to.endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: await vapid(to.endpoint, keys, sub), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl || 10800), Urgency: 'high' }, body: await seal(JSON.stringify(msg), to.p256dh, to.auth) });
   if (!r.ok) console.error('push', r.status, new URL(to.endpoint).host, (await r.text()).slice(0, 160)); return r.status;
 }
