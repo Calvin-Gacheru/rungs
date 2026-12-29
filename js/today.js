@@ -31,7 +31,7 @@ const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</b
 const mins = w => C.minutes(w, cfg().guide && !w.short);
 function sum(w) {
   const b = w.items.find(it => it.per), n = w.items.length;
-  return `${b ? `${total(b)} ${BY_ID[b.id].name.toLowerCase()}s and ${n - 1} more exercises` : plural(n, 'exercise')}${w.cardio ? ' plus cardio' : ''}, about ${mins(w)} minutes`;
+  return `${w.easy ? 'Easier week, half the sets. ' : ''}${b ? `${total(b)} ${BY_ID[b.id].name.toLowerCase()}s and ${n - 1} more exercises` : plural(n, 'exercise')}${w.cardio ? ' plus cardio' : ''}, about ${mins(w)} minutes`;
 }
 export function today() {
   const running = st().active, s = C.status(coached(), Date.now()); let top;
@@ -39,7 +39,7 @@ export function today() {
   else if (s.next === 'kegels') { const k = C.kegelPlan(st().kegels); top = hero('Kegels', `${k.sets} sets of ${k.reps}, about ${k.minutes} minutes`, '<a class="btn go" href="#kegels">Start</a>', '', null); }
   else if (s.next) {
     const w = build(s.next);
-    top = hero(w.name, sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.early || s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>'}`, w.items[0].id);
+    top = hero(w.name, sum(w), go('Start', 'coach', `data-k="${s.next}"`), `<a class="btn" href="#session">View and edit</a>${s.next === 'main' ? '<button class="btn" data-do="quick">Short on time</button>' : ''}${s.early || s.kegels ? '' : '<a class="btn" href="#kegels">Kegels</a>'}`, w.items[0].id);
   } else if (s.ill) top = hero('Rest today', 'Get well. Your next workout opens tomorrow.', '', '<button class="btn" data-do="unrest">Train after all</button>', 'childs-pose');
   else top = s.early ? hero('Done for this morning', s.rest ? 'Kegels open at noon' : 'Your next workout opens at noon', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack') : hero('Done for today', 'Your next workout opens tomorrow', '', '<a class="btn" href="#progress">See progress</a>', 'jumping-jack');
   part = now();
@@ -54,7 +54,7 @@ let shown = null;
 export function session() {
   const k = !st().active && C.status(coached(), Date.now()).next; if (!k) return false;
   const w = shown = build(k); part = now();
-  const row = (it, i, line) => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${line}</p>${it.was ? `<p class="soft small">Instead of ${BY_ID[it.was].name}</p>` : ''}</div><button class="btn" data-do="swap" data-i="${i}" aria-label="Swap ${BY_ID[it.id].name}">Swap</button></li>`;
+  const row = (it, i, line) => `<li><a href="#move-${it.id}" tabindex="-1" aria-hidden="true">${figure(it.id)}</a><div><h3><a href="#move-${it.id}">${BY_ID[it.id].name}</a></h3><p class="dose">${line}</p>${it.load ? '<p class="soft small">Wear a loaded backpack</p>' : ''}${it.was ? `<p class="soft small">Instead of ${BY_ID[it.was].name}</p>` : ''}</div><button class="btn" data-do="swap" data-i="${i}" aria-label="Swap ${BY_ID[it.id].name}">Swap</button></li>`;
   main.innerHTML = `<div class="wrap"><section class="sec">${back('today', 'Today')}<h1 style="margin-bottom:8px">${w.name}</h1><p class="soft" style="margin-bottom:14px">About ${mins(w)} minutes</p>
     <ol class="plan">${w.items.map((it, i) => row(it, i, dose(w, it))).join('')}</ol>
     ${w.cardio ? `<h2 style="margin:26px 0 10px">Cardio</h2><ol class="plan">${w.cardio.items.map((it, i) => row(it, `c${i}`, `${w.cardio.spec.rounds} × ${w.cardio.spec.work} seconds`)).join('')}</ol>` : ''}
@@ -68,6 +68,7 @@ Object.assign(act, {
   swap: b => { const c = b.dataset.i[0] === 'c', l = c ? shown.cardio.items : shown.items; swapSheet(l[+b.dataset.i.replace('c', '')], { cardio: c, avoid: l.map(x => x.id), done: () => app.render(false) }); },
   putback: b => { swap(b.dataset.id, b.dataset.id); app.render(false); },
   coach: b => start(build(b.dataset.k)),
+  quick: () => { const w = C.quick(build('main')); confirmBox('Short on time?', `${w.items.map(it => BY_ID[it.id].name).join(' and ')}, about ${mins(w)} minutes. It counts as today’s workout.`, 'Start', () => start(w)); },
   rest: () => confirmBox('Rest today?', 'Your streak stays as it is. You can change your mind.', 'Rest', () => { const d = todayKey(); st().skips = C.cleanSkips([...(st().skips || []).filter(x => x.d !== d), { d, why: 'ill' }]); app.changed(); save(); location.hash = '#today'; }),
   unrest: () => { st().skips = (st().skips || []).filter(x => x.d !== todayKey()); app.changed(); save(); app.render(); },
   day: b => { const k = b.dataset.day, ss = st().sessions.filter(x => L.dayKey(x.start) === k);

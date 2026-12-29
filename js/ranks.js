@@ -1,15 +1,17 @@
 // Ranks: how strong someone is at pushing, pulling, legs and core, and in each muscle. No DOM, no storage: it all follows from
 // saved workouts. Tested in test/ranks.test.js. Names and numbers are Rungs' own judgement, not a published standard.
 import { BY_ID, MUSCLES } from './exercises.js';
+import { CAP } from './coach.js';
 
 export const TIERS = ['Ground', 'Foothold', 'Ledge', 'Ridge', 'Summit', 'Skyline', 'Stratosphere', 'Orbit'];
 const TOP = TIERS.length - 1, STEP = ['I', 'II', 'III'], EPS = 1e-9;
 // Where each rank starts: the most in one set, and the most of one exercise in a whole workout. Either gets there.
-// 500 in a workout is the top rank for push-ups, squats and pull-ups. Core is in seconds of plank.
+// The next step names a workout total only up to where the coach stops adding reps. Core is in seconds of plank.
+const say = (n, cap) => (a, b) => `${a} ${n} in one set${b <= cap ? `, or ${b} in one workout` : ''}`;
 export const LIFTS = {
-  push: { name: 'Push', set: [0, 10, 20, 32, 48, 65, 82, 100], day: [0, 40, 80, 140, 220, 310, 400, 500], say: (a, b) => `${a} push-ups in one set, or ${b} in one workout` },
-  pull: { name: 'Pull', set: [0, 4, 9, 15, 21, 27, 33, 40], day: [0, 12, 30, 60, 110, 190, 320, 500], say: (a, b) => `${a} pull-ups in one set, or ${b} in one workout` },
-  legs: { name: 'Legs', set: [0, 20, 40, 65, 95, 130, 165, 200], day: [0, 50, 100, 165, 245, 330, 415, 500], say: (a, b) => `${a} squats in one set, or ${b} in one workout` },
+  push: { name: 'Push', set: [0, 10, 20, 32, 48, 65, 82, 100], day: [0, 40, 80, 140, 220, 310, 400, 500], say: say('push-ups', CAP.push) },
+  pull: { name: 'Pull', set: [0, 4, 9, 15, 21, 27, 33, 40], day: [0, 12, 30, 60, 110, 190, 320, 500], say: say('pull-ups', CAP.pull) },
+  legs: { name: 'Legs', set: [0, 20, 40, 65, 95, 130, 165, 200], day: [0, 50, 100, 165, 245, 330, 415, 500], say: say('squats', CAP.squat) },
   core: { name: 'Core', set: [0, 30, 60, 100, 150, 200, 250, 300], day: [0, 90, 180, 300, 450, 650, 850, 1100], say: (a, b) => `a ${a}-second plank, or ${b} seconds of planks in one workout` },
 };
 // What one logged rep or second is worth in push-ups, pull-ups, squats or seconds of plank. One-sided exercises are logged per side,

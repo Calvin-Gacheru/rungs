@@ -5,7 +5,8 @@ import { BY_ID } from './exercises.js';
 import { AREA, usable, target, best, totals, weekStart, shiftWeek, dayKey } from './logic.js';
 
 export const START = { push: 20, pull: 12, squat: 40 }; // most reps in one go, until someone says otherwise
-export const GOAL = 500, NAMES = { push: 'push-ups', squat: 'squats', pull: 'pull-ups' };
+// Where the big sets stop growing. Beyond this they mostly build endurance and wear on the joints, so weight is added instead.
+export const CAP = { push: 200, squat: 200, pull: 80 }, NAMES = { push: 'push-ups', squat: 'squats', pull: 'pull-ups' };
 export const cleanCoach = c => (c && typeof c === 'object' && ['push', 'pull', 'squat'].every(k => Number.isInteger(c[k]) && c[k] >= 0 && c[k] <= 500) ? { push: c.push, pull: c.pull, squat: c.squat } : null);
 
 // Exercise ladders, easiest first: id, the reps of the main lift someone needs to begin there, and the range to work in.
@@ -76,12 +77,12 @@ const sum = l => l.reduce((a, b) => a + b, 0), days = 864e5;
 // short, and steps back after two weeks away.
 const SEED = { push: 4, squat: 4, pull: 2.5 }, GROW = { easy: 1.08, hard: 1 };
 export function volume(k, c, now) {
-  const id = lift(k, c), day = `day:${WEEK.findIndex(d => d.lift === k)}`, seed = Math.max(12, Math.round((nums(c)[k] || 5) * SEED[k]));
-  const past = c.sessions.filter(x => x.src === day && x.start < now).map(x => ({ x, n: sum(x.ex.find(e => e.id === id && !e.by)?.sets || []) })).filter(p => p.n).slice(-3); if (!past.length) return seed;
+  const id = lift(k, c), day = `day:${WEEK.findIndex(d => d.lift === k)}`, seed = Math.min(CAP[k], Math.max(12, Math.round((nums(c)[k] || 5) * SEED[k])));
+  const done = c.sessions.filter(x => x.src === day && x.start < now).map(x => ({ x, n: sum(x.ex.find(e => e.id === id && !e.by)?.sets || []) })).filter(p => p.n), past = done.filter(p => !easyWeek(c, p.x.start)).slice(-3); if (!past.length) return seed;
   const last = past.at(-1), top = Math.max(...past.map(p => p.n));
-  if (now - last.x.start > 16 * days) return Math.max(12, Math.round(top * .85));
+  if (now - done.at(-1).x.start > 16 * days) return Math.min(CAP[k], Math.max(12, Math.round(top * .85)));
   const g = last.n < top * .85 ? 1 : GROW[last.x.feel] || 1.05;
-  return Math.min(GOAL, g === 1 ? top : Math.max(top + 2, Math.round(top * g)));
+  return Math.min(CAP[k], g === 1 ? top : Math.max(top + 2, Math.round(top * g)));
 }
 // Most reps in one go: the best set on record, or a careful estimate from how far the big day has come.
 export function most(k, c, now) {
@@ -89,9 +90,10 @@ export function most(k, c, now) {
   return Math.max(n, best(lift(k, c), c.sessions.filter(x => x.start < now)), Math.floor(n * (volume(k, c, now) / seed) ** (k === 'pull' ? .25 : .35)));
 }
 const lead = (k, c) => { const was = plainLift(k, c); return { main: true, ...(was !== lift(k, c) && { was }) }; };
+const LOADED = ['pushup', 'squat', 'pullup'];
 function big(k, c, now) {
   const all = volume(k, c, now), size = Math.max(3, Math.round(most(k, c, now) * .55)), n = Math.max(3, Math.ceil(all / size)), low = Math.floor(all / n);
-  const per = Array.from({ length: n }, (_, i) => low + (i < all - low * n ? 1 : 0)); return { id: lift(k, c), sets: n, per, target: per[0], max: true, ...lead(k, c) };
+  const per = Array.from({ length: n }, (_, i) => low + (i < all - low * n ? 1 : 0)); return { id: lift(k, c), sets: n, per, target: per[0], max: true, ...(all >= CAP[k] && LOADED.includes(lift(k, c)) && { load: true }), ...lead(k, c) };
 }
 // Strength sets are kept apart from everything else, so three hard reps never set the target for a set of twelve.
 const HEAVY = WEEK.map(d => d.plan.split(' ').filter(t => t[0] === '!').map(t => t.slice(1).split(':')[0]));
@@ -109,6 +111,12 @@ function rung(name, c, now, used) {
   }
   return [ok[i], ...ok.slice(0, i).reverse(), ...ok.slice(i + 1)].find(r => !used.has(r.id)) || null;
 }
+// Every fifth week is easier, half the sets of everything, so joints and muscles catch up. Only after at least eight main workouts in the
+// four weeks before it, because missed weeks are rest already.
+export const easyWeek = (c, t) => { const wk = weekStart(t); return ((weekNo(t) % 5) + 5) % 5 === 4 && c.sessions.filter(x => isMain(x) && x.start >= shiftWeek(wk, -4) && x.start < wk).length >= 8; };
+const ease = w => { w.easy = true; for (const it of w.items) { it.sets = Math.ceil(it.sets / 2); if (it.per) it.per = it.per.slice(0, it.sets); delete it.max; delete it.load; } if (w.cardio) w.cardio.spec.rounds = 1; return w; };
+// For a day with no time or no will: the two exercises that matter most, and nothing else.
+export const quick = w => { const { cardio, out, ...r } = w; return { ...r, items: w.items.slice(0, 2) }; };
 const weekNo = now => Math.round((weekStart(now) - new Date(2026, 11, 28)) / (7 * days));
 function mixed(name, c, now, used) {
   const l = MIX[name].map(t => { const [id, r] = t.split(':'), [lo, hi] = r.split('-').map(Number); return { id, lo, hi }; }).filter(r => usable(BY_ID[r.id], c.settings) && !used.has(r.id));
@@ -134,7 +142,7 @@ export function main(c, now, d = dow(now)) {
   if (W.cardio) finisher(w, W.cardio.split(' '), c, now);
   // As the big sets grow, the rest makes room for them.
   if (minutes(w) > 48) for (const it of items) if (!it.per && !it.hard) it.sets = 2;
-  return w;
+  return easyWeek(c, now) ? ease(w) : w;
 }
 // What to do in place of an exercise: itself, its swap, the nearest thing if that is already in the workout, or null when it was taken out.
 function stand(id, c, used, cardio) { const to = swapped(id, c.swaps); return to === id || !to ? to || null : !used.has(to) ? to : options(id, c, { avoid: [...used], cardio })[0]?.id || null; }
@@ -174,7 +182,7 @@ export function morning(c, now, d = dow(now)) {
     used.add(to); return { id: to, sets: 3, target: to === id ? target(id, dawn, now, lo, hi) : target(to, dawn, now, BY_ID[to].lo, BY_ID[to].hi * 2), ...(to !== id && { was: id }) };
   });
   const items = [...lifts, ...abs].filter(Boolean);
-  return { name, src: 'morning', focus: 'full', mode: 'sets', rest: 15, short: true, auto: true, items, ...(out.length && { out }) };
+  const w = { name, src: 'morning', focus: 'full', mode: 'sets', rest: 15, short: true, auto: true, items, ...(out.length && { out }) }; return easyWeek(c, now) ? ease(w) : w;
 }
 export const minutes = (w, warm) => Math.round((w.items.reduce((t, it) => { const e = BY_ID[it.id]; for (let s = 0; s < it.sets; s++) { const n = it.per?.[s] ?? it.target; t += (e.hold ? n : Math.max(12, n * (e.group === 'pull' ? 3 : 2.2))) * (e.side ? 2 : 1) + 5 + (it.rest ?? w.rest); } return t; }, 0) + (warm ? 300 : 0)) / 60) + cardioMinutes(w);
 // Days off. Only 'ill' can be added now; the other reasons are kept for days skipped before mornings became optional.
@@ -204,4 +212,4 @@ export function weekPlan(c, wk) {
 // Reps of one lift: this week, and the most in a single workout.
 const KIN = { push: e => e.group === 'push' && !e.hold && !e.iso, pull: e => e.group === 'pull' && !e.hold && e.id !== 'scap-pull', squat: e => /squat/.test(e.id) && !e.hold };
 export const reps = (k, x) => sum(x.ex.filter(e => KIN[k](BY_ID[e.id]) && e.by !== 'sec').map(e => sum(e.sets) * (BY_ID[e.id].side ? 2 : 1)));
-export const road = sessions => Object.keys(NAMES).map(k => ({ k, name: NAMES[k], n: Math.max(0, ...sessions.map(x => reps(k, x))) }));
+export const road = sessions => Object.keys(NAMES).map(k => ({ k, name: NAMES[k], goal: CAP[k], n: Math.max(0, ...sessions.map(x => reps(k, x))) }));

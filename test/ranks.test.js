@@ -21,7 +21,7 @@ test('a rank comes from the best set or the best workout, and harder versions co
 test('the next step says exactly what reaches it', () => {
   for (const [k, id] of [['push', 'pushup'], ['pull', 'pullup'], ['legs', 'squat'], ['core', 'plank']]) for (let s = .05; s < 7; s += .11) {
     const n = R.next(k, s), [a, b] = n.how.match(/\d+/g).map(Number), got = ex => R.step(R.ranks([w(ex)]).lifts[k]);
-    assert.equal(got({ [id]: [a] }) >= R.step(s) + 1, true, `${k} ${s} ${n.how}`); assert.ok(got({ [id]: [Math.floor(b / 9) * 1, ...Array(8).fill(Math.floor(b / 9)), b % 9].filter(Boolean) }) >= R.step(s) + 1, `${k} ${s} ${n.how}`);
+    assert.equal(got({ [id]: [a] }) >= R.step(s) + 1, true, `${k} ${s} ${n.how}`); if (b === undefined) assert.ok(s > 3 && k !== 'core'); else assert.ok(got({ [id]: [Math.floor(b / 9) * 1, ...Array(8).fill(Math.floor(b / 9)), b % 9].filter(Boolean) }) >= R.step(s) + 1, `${k} ${s} ${n.how}`);
     assert.equal(R.nameOf((R.step(s) + 1) / 3 + 1e-9), n.name);
   }
 });
