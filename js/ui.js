@@ -16,6 +16,7 @@ const I = {
   body: '<circle cx="12" cy="5" r="2.500"/><path d="M5 10h14M12 10v6M12 16l-3 5M12 16l3 5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>', camera: '<path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
   challenges: '<path d="M6 21V4M6 5h12l-2.500 4L18 13H6"/>',
   habits: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>', sound: '<path d="M4 9.500v5h4l5 4v-13l-5 4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', disk: '<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>',
   lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
   flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-3 0-6 2-9.500z"/>',
   swap: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
