@@ -16,21 +16,31 @@ import { habits } from './rings.js';
 import { swapIn } from './habits.js';
 import { test, stopTest } from './body.js';
 import { canBuzz, canStayAwake } from './sound.js';
-import { $, main, dlg, st, cfg, plural, icon, chips, toast, save, confirmBox, saveFile, act, app } from './ui.js';
+import { $, main, dlg, st, cfg, plural, icon, back, toast, save, confirmBox, saveFile, act, app } from './ui.js';
 
 /* ---------- settings ---------- */
-function settings() {
-  const s = cfg();
-  const sw = ([k, t, d]) => `<div class="set"><label for="c-${k}"><h3>${t}</h3>${d ? `<span class="soft small">${d}</span>` : ''}</label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`;
-  const pick = (k, t, l, w = n => n) => `<div class="set"><label for="c-${k}"><h3>${t}</h3></label><select id="c-${k}">${l.map(n => `<option value="${n}" ${n === s[k] ? 'selected' : ''}>${w(n)}</option>`).join('')}</select></div>`;
-  const fold = (t, body) => `<details class="more-opts"><summary>${t}</summary>${body}</details>`;
-  main.innerHTML = `<div class="wrap"><section class="sec" style="padding-bottom:18px"><h1>Settings</h1></section>
-    <div class="cfg group">${pick('rest', 'Rest between sets', [...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b), n => `${n} sec`)}${sw(['guide', 'Warm-up and cool-down'])}${sw(['body', 'Weight and waist log'])}</div>
-    <div class="cfg group">${fold('Equipment', `${sw(['bar', KIT.bar])}<form id="ckit"><fieldset><legend class="sr">Other equipment</legend><div class="chips">${chips('kit', Object.entries(KIT).filter(([k]) => k !== 'bar'), s.kit, 'checkbox')}</div></fieldset></form>`)}
-    ${fold('Sound and screen', `${sw(['voice', 'Voice cues'])}${sw(['sound', 'Beeps', 'Muted by Silent Mode'])}${canBuzz() ? sw(['vibrate', 'Vibration']) : ''}${canStayAwake() ? sw(['awake', 'Keep screen on']) : ''}`)}</div></div>
-  <div class="wrap"><div class="group">${fold('Your data', `<div class="list"><button data-do="export">Download backup</button><button data-do="import">Restore backup</button><button data-do="csv">Export history (CSV)</button><button data-do="replace-levels">Update my numbers</button><button class="bad" data-do="wipe">Erase everything</button></div><input type="file" id="file" accept=".json,application/json" hidden>`)}</div></div>`;
-  main.onchange = e => { if (!e.target.closest('.cfg') || location.hash !== '#settings') return; const s = cfg(); s.kit = new FormData($('#ckit')).getAll('kit'); for (const k of ['bar', 'voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) if ($(`#c-${k}`)) s[k] = $(`#c-${k}`).checked; s.rest = +$('#c-rest').value; app.changed(); save(); };
-  $('#file').onchange = async e => {
+// One short page. Anything with more than a switch behind it opens its own screen; account.js fills in the account and reminders ones.
+const PAGES = { account: 'Account', reminders: 'Reminders', equipment: 'Equipment', sound: 'Sound and screen', data: 'Backup' };
+function settings(page) {
+  const s = cfg(), title = PAGES[page];
+  const sw = ([k, t, d, i]) => `<div class="set${i ? ' ic' : ''}">${i ? icon(i) : ''}<label for="c-${k}"><h3>${t}</h3>${d ? `<span class="soft small">${d}</span>` : ''}</label><input class="sw" type="checkbox" role="switch" id="c-${k}" ${s[k] ? 'checked' : ''}></div>`;
+  const pick = (k, t, l, w, i) => `<div class="set ic">${icon(i)}<label for="c-${k}"><h3>${t}</h3></label><select id="c-${k}">${l.map(n => `<option value="${n}" ${n === s[k] ? 'selected' : ''}>${w(n)}</option>`).join('')}</select></div>`;
+  const go = (to, i, t, v = '') => `<a class="go-row" href="#settings-${to}">${icon(i)}<h3>${t}</h3><span class="soft" id="v-${to}">${v}</span>${icon('right')}</a>`;
+  const kit = Object.entries(KIT).filter(([k]) => k !== 'bar'), n = s.kit.length + !!s.bar;
+  const body = {
+    equipment: () => `<div class="cfg group">${sw(['bar', KIT.bar])}<form id="ckit" aria-label="Other equipment">${kit.map(([k, t]) => `<div class="set"><label for="k-${k}"><h3>${t}</h3></label><input class="sw" type="checkbox" role="switch" id="k-${k}" name="kit" value="${k}" ${s.kit.includes(k) ? 'checked' : ''}></div>`).join('')}</form></div><p class="foot">Your workouts only use what’s switched on.</p>`,
+    sound: () => `<div class="cfg group">${sw(['voice', 'Voice cues'])}${sw(['sound', 'Beeps', 'Muted by Silent Mode'])}${canBuzz() ? sw(['vibrate', 'Vibration']) : ''}${canStayAwake() ? sw(['awake', 'Keep screen on']) : ''}</div>`,
+    data: () => `<div class="group list"><button data-do="export">Save a backup</button><button data-do="import">Restore a backup</button><button data-do="csv">Export history as a spreadsheet</button></div><div class="group list"><button class="bad" data-do="wipe">Erase everything</button></div><input type="file" id="file" accept=".json,application/json" hidden>`,
+  };
+  main.innerHTML = title ? `<div class="wrap"><section class="sec">${back('settings', 'Settings')}<h1>${title}</h1></section>${body[page]?.() ?? ''}</div>`
+    : `<div class="wrap"><section class="sec"><span class="phone-only">${back('progress', 'Progress')}</span><h1>Settings</h1></section>
+    <div class="group"><a class="go-row who" href="#settings-account"><i class="face" id="v-face">${icon('person')}</i><span><h3 id="v-mail">Account</h3><small class="soft" id="v-sync"></small></span>${icon('right')}</a></div>
+    <h2 class="cap">Training</h2>
+    <div class="cfg group">${pick('rest', 'Rest between sets', [...new Set([30, 45, 60, 90, 120, 180, s.rest])].sort((a, b) => a - b), n => `${n} sec`, 'clock')}${sw(['guide', 'Warm-up and cool-down', '', 'flame'])}${sw(['body', 'Weight and waist log', '', 'body'])}${go('equipment', 'today', 'Equipment', plural(n, 'item'))}<button class="go-row" data-do="replace-levels">${icon('progress')}<h3>Update my numbers</h3>${icon('right')}</button></div>
+    <h2 class="cap">App</h2>
+    <div class="group">${go('reminders', 'bell', 'Reminders')}${go('sound', 'sound', 'Sound and screen')}${go('data', 'disk', 'Backup')}</div></div>`;
+  main.onchange = e => { if (!e.target.closest('.cfg') || !location.hash.startsWith('#settings')) return; const s = cfg(); if ($('#ckit')) s.kit = new FormData($('#ckit')).getAll('kit'); for (const k of ['bar', 'voice', 'sound', 'vibrate', 'awake', 'guide', 'body']) if ($(`#c-${k}`)) s[k] = $(`#c-${k}`).checked; if ($('#c-rest')) s.rest = +$('#c-rest').value; app.changed(); save(); };
+  if ($('#file')) $('#file').onchange = async e => {
     let c = null; try { c = L.clean(JSON.parse(await e.target.files[0].text()), S.DEFAULTS); } catch {}
     e.target.value = ''; if (!c) return toast('That isn’t a Rungs backup file');
     confirmBox(`Restore ${plural(c.sessions.length, 'workout')}?`, 'This replaces what’s saved on this device.', 'Restore', () => { const old = st(); S.replace(swapIn(c, Date.now(), old)); app.changed(); render(); toast('Backup restored', 'Undo', () => { S.replace(swapIn(old, Date.now(), st())); app.changed(); render(); }); });
@@ -62,7 +72,7 @@ function render(top = true) {
   else if (h === 'test') { test(); sec = 'progress'; }
   else if (sec === 'progress') progress(h.slice(9), top);
   else if (h === 'habits') habits();
-  else if (h === 'settings') settings();
+  else if (sec === 'settings') settings(h.slice(9));
   else { sec = 'today'; st().setup ? today() : setup(); }
   $('#nav').innerHTML = `<nav aria-label="Main"><span class="logo">Rungs</span>${[['today', 'Today'], ['challenges', 'Challenges'], ['habits', 'Habits'], ['progress', 'Progress'], ['settings', 'Settings']].map(([k, t]) => `<a href="#${k}" class="n-${k}" ${k === sec ? 'aria-current="page"' : ''}>${icon(k)}${t}</a>`).join('')}</nav>`;
   document.title = `${$('h1', main)?.textContent || 'Today'} · Rungs`;

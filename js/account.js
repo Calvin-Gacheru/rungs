@@ -4,6 +4,7 @@ import * as S from './store.js';
 import { clean } from './logic.js';
 import { stamp, merge, blank } from './sync.js';
 import * as phone from './phone.js';
+import { icon, toast, confirmBox } from './ui.js';
 
 const URL_ = 'https://mcvlkynzdsngntwykflp.supabase.co';
 const KEY = 'sb_publishable_tgECwvGapV6GA4JhcMbzdQ_0XxjH2xW'; // public by design: the database's own rules protect the data
@@ -26,8 +27,8 @@ export function client() {
     // Don't await other Supabase calls inside this callback: the library holds a lock while it runs.
     sb.auth.onAuthStateChange((event, session) => {
       const was = user?.id; user = session?.user ?? null; pass = session?.access_token || ''; if (user && !here) findPhone();
-      if (event === 'PASSWORD_RECOVERY') { recovering = true; location.hash = '#settings'; }
-      if (user && user.id !== was) setTimeout(sync); else if (!user) { prefs = null; status = ''; rem = null; }
+      if (event === 'PASSWORD_RECOVERY') { recovering = true; location.hash = '#settings-account'; }
+      if (user && user.id !== was) setTimeout(sync); else if (!user) { prefs = null; status = ''; rem = null; remBad = false; }
       mount();
     });
     return sb;
@@ -62,7 +63,7 @@ export async function sync() {
       const { error } = await sb.from('profiles').upsert({ up: r.meta.pup, data: {}, ...r.pushProfile, ...(!prof.data && { tz: zone() }) }, { onConflict: 'user_id' }); if (error) throw error;
     }
     prefs = { on: prof.data?.review_on ?? false, at: (prof.data?.review_at ?? '20:00').slice(0, 5) };
-    setStatus(`Synced at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+    setStatus(`Synced ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
     mount(); refresh();
   } catch (e) {
     console.info('Rungs sync:', e?.message || e);
@@ -87,14 +88,14 @@ addEventListener('hashchange', () => setTimeout(refresh));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
 /* ---------- reminders on this phone ---------- */
-let rem = null; // { on: this phone is registered, train, habits: times or '' }
+let remBad = false, rem = null; // { on: this phone is registered, train, habits: times or '' }
 const ask = async (what) => { const { data: { session } } = await sb.auth.getSession(); return fetch(URL_ + '/functions/v1/reminders', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ do: what }) }); };
 async function loadRem() {
   if (!user || !sb) return; const me = user.id;
   try {
     const [r, p, sub] = await Promise.all([sb.from('reminders').select('train_at,habits_at').maybeSingle(), sb.from('push_subs').select('endpoint'), phone.current()]); if (r.error || p.error) throw r.error || p.error; if (user?.id !== me) return;
-    rem = { on: !!sub && p.data.some(x => x.endpoint === sub.endpoint), train: r.data?.train_at?.slice(0, 5) || '', habits: r.data?.habits_at?.slice(0, 5) || '', has: !!r.data }; mount();
-  } catch (e) { console.info('Rungs reminders:', e?.message || e); }
+    rem = { on: !!sub && p.data.some(x => x.endpoint === sub.endpoint), train: r.data?.train_at?.slice(0, 5) || '', habits: r.data?.habits_at?.slice(0, 5) || '', has: !!r.data }; remBad = false; mount();
+  } catch (e) { console.info('Rungs reminders:', e?.message || e); if (!rem) { remBad = true; mount(); } }
 }
 // Workout alerts. The request has to leave while the page is being put to sleep, so everything it needs is already at hand,
 // and it is the plain kind that browsers send without asking the server first.
@@ -124,50 +125,53 @@ async function phoneOn(first = { train_at: '17:30', habits_at: '20:30' }) {
 }
 async function phoneOff() { here = ''; const sub = await phone.current().catch(() => null); if (!sub) return; await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
 const times = (id, v) => `<select id="ac-${id}"><option value="">Off</option>${hours(v)}</select>`;
-// The two parts fold. Reminders stay open until they're switched on.
-const folds = { rem: null, acc: false }, isOpen = k => (k === 'rem' ? folds.rem ?? !rem?.on : folds[k]);
-const fold = (k, t, body) => `<details class="more-opts" data-f="${k}" ${isOpen(k) ? 'open' : ''}><summary>${t}</summary>${body}</details>`;
 // The bell on Today, and habits with a time, lead here.
-addEventListener('rungs:bell', () => {
-  folds.rem = true; if (location.hash !== '#settings') location.hash = '#settings';
-  setTimeout(() => { const d = $('#account details[data-f=rem]'); if (d) d.open = true; $('#account')?.scrollIntoView({ block: 'start' }); }, 80);
-});
+addEventListener('rungs:bell', () => { location.hash = '#settings-reminders'; });
+const pick = (id, t, d, sel) => `<div class="set"><label for="ac-${id}"><h3>${t}</h3>${d ? `<span class="soft small">${d}</span>` : ''}</label>${sel}</div>`;
+const flip = (id, t, d, on, off) => pick(id, t, d, `<input class="sw" type="checkbox" role="switch" id="ac-${id}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}>`);
 function remView() {
-  const head = '';
-  if (!phone.able()) return `${head}<p style="max-width:60ch">${phone.isIOS() && !phone.installed() ? 'Add Rungs to your Home Screen first. In Safari, tap Share, then <b>Add to Home Screen</b>, and open it from there.' : 'This browser can’t show reminders.'}</p>`;
-  if (!rem) return `${head}<p class="soft">Checking…</p>`;
-  if (!rem.on) return `${head}<p style="max-width:60ch">For workouts, habits, and your rest timer when you switch apps.</p>${phone.blocked() ? '<p style="margin-top:8px"><strong>Notifications are blocked.</strong> Allow them for Rungs in your phone’s settings.</p>' : ''}<div class="row" style="margin-top:12px">${btn('ron', 'Turn on reminders', 'btn solid')}</div>`;
-  return `${head}<div class="set" style="margin-top:12px"><label for="ac-rt"><h3>Workouts</h3><span class="soft small">Training days</span></label>${times('rt', rem.train)}</div>
-    <div class="set"><label for="ac-rh"><h3>Open habits</h3><span class="soft small">Every day</span></label>${times('rh', rem.habits)}</div>
-    <p class="soft small" style="margin-top:10px;max-width:60ch">To give a habit its own time, edit it on the Habits page.</p>
-    <div class="row" style="margin-top:12px">${btn('rtest', 'Send test')}${btn('roff', 'Turn off', 'link')}</div>`;
+  if (!phone.able()) return `<div class="group"><p class="say">${phone.isIOS() && !phone.installed() ? 'Add Rungs to your Home Screen first. In Safari, tap Share, then <b>Add to Home Screen</b>, and open it from there.' : 'This browser can’t show reminders.'}</p></div>`;
+  const on = rem?.on, main = `<div class="group">${flip('ron', 'Reminders', 'On this phone', on, !rem)}</div>`;
+  if (remBad) return `${main}<p class="foot">Couldn’t load your reminders. Check your connection.</p>`;
+  if (!on) return `${main}<p class="foot">${phone.blocked() ? 'Notifications are blocked. Allow them for Rungs in your phone’s settings.' : 'For workouts, habits, and your rest timer when you switch apps.'}</p>`;
+  return `${main}<div class="group">${pick('rt', 'Workouts', 'Training days', times('rt', rem.train))}${pick('rh', 'Unfinished habits', 'Every day', times('rh', rem.habits))}</div>
+    <p class="foot">Set a time for a single habit in <a href="#habits">Habits</a>.</p>
+    <div class="group list">${btn('rtest', 'Send a test')}</div>`;
 }
 
 /* ---------- settings section ---------- */
-const btn = (id, t, c = 'btn') => `<button type="button" class="${c}" id="ac-${id}">${t}</button>`;
+const btn = (id, t, c = '') => `<button type="button" class="${c}" id="ac-${id}">${t}</button>`;
 const field = (id, label, type, auto) => `<label class="f">${label}<input type="${type}" id="ac-${id}" autocomplete="${auto}" style="min-height:46px"></label>`;
 const hours = at => { const o = []; for (let m = 0; m < 1440; m += 30) { const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; o.push(`<option value="${v}" ${v === at ? 'selected' : ''}>${new Date(2026, 0, 1, m / 60 | 0, m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</option>`); } return o.join(''); };
-function view() {
-  if (recovering && user) return `<h2>Choose a new password</h2><form id="ac-new" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('pw2', 'New password', 'password', 'new-password')}<button class="btn solid">Save password</button></form>`;
-  if (!user) return `<h2>Account</h2>
-    <form id="ac-in" style="display:grid;gap:14px;max-width:420px;margin-top:14px">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
-    <div class="row"><button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</div></form>`;
-  return `${fold('rem', 'Reminders', `${remView()}<p id="ac-rsay" role="status"></p>`)}${fold('acc', 'Account', `<p class="soft" id="ac-who" style="overflow-wrap:anywhere"></p>
-    <div class="set" style="margin-top:12px"><label for="ac-on"><h3>Evening review email</h3></label><input class="sw" type="checkbox" role="switch" id="ac-on" ${prefs?.on ? 'checked' : ''} ${prefs ? '' : 'disabled'}></div>
-    <div class="set"><label for="ac-at"><h3>Send at</h3></label><select id="ac-at" ${prefs ? '' : 'disabled'}>${hours(prefs?.at ?? '20:00')}</select></div>
-    <div class="row" style="margin-top:12px">${btn('test', 'Send one now')}${btn('sync', 'Sync now')}${btn('out', 'Sign out', 'link')}</div>`)}`;
+function view(page) {
+  if (recovering && user) return `<div class="group"><h2>Choose a new password</h2><form id="ac-new" class="acform">${field('pw2', 'New password', 'password', 'new-password')}<button class="btn solid">Save password</button></form><p id="ac-say" role="status"></p></div>`;
+  if (!user) return `<div class="group"><form id="ac-in" class="acform">${field('email', 'Email', 'email', 'username')}${field('pw', 'Password', 'password', 'current-password')}
+    <button class="btn solid">Sign in</button>${btn('forgot', 'Forgot password', 'link')}</form><p id="ac-say" role="status"></p></div>`;
+  if (page === 'reminders') return remView();
+  return `<div class="group"><div class="go-row who"><i class="face">${face()}</i><span><h3 id="ac-who"></h3><small class="soft" id="ac-status" role="status"></small></span></div></div>
+    <div class="group">${flip('on', 'Evening review', 'A daily email', prefs?.on, !prefs)}${prefs?.on ? pick('at', 'Send at', '', `<select id="ac-at">${hours(prefs.at)}</select>`) : ''}</div>
+    <div class="group list">${prefs?.on ? btn('test', 'Send today’s review now') : ''}${btn('sync', 'Sync now')}</div>
+    <div class="group list">${btn('out', 'Sign out', 'bad')}</div>`;
 }
-const say = t => { const p = $('#ac-say'); if (p) p.textContent = t; };
-function setStatus(t) { status = t; const p = $('#ac-status'); if (p) p.textContent = user ? t : ''; }
+const face = () => (/[a-z]/i.exec(user?.email || '')?.[0] || '').toUpperCase() || icon('person');
+const say = t => { const p = $('#ac-say'); if (p) p.textContent = t; else if (t) toast(t); };
+function setStatus(t) { status = t; for (const id of ['#ac-status', '#v-sync']) if ($(id)) $(id).textContent = user ? t : ''; }
 function mount() {
-  const box = $('#main'), old = $('#account'); if (location.hash !== '#settings' || !box) return;
+  const box = $('#main'), page = location.hash.slice(10), old = $('#account'); if (!location.hash.startsWith('#settings') || !box) return;
+  if (user && !rem && !remBad && phone.able()) loadRem();
+  if (!page) { // the front page only shows where things stand
+    if (!$('#v-mail')) return;
+    $('#v-mail').textContent = user?.email || 'Account'; $('#v-face').innerHTML = face(); $('#v-reminders').textContent = !phone.able() || !rem ? '' : rem.on ? 'On' : 'Off'; return setStatus(status);
+  }
+  if (page !== 'account' && page !== 'reminders') return;
   if (old && old.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName) && !user) return;
-  const el = old || Object.assign(document.createElement('section'), { id: 'account', className: 'group' });
-  const html = view(); if (old && el.dataset.v === html) return;
-  el.dataset.v = html; el.innerHTML = html + '<p class="small soft" id="ac-status" ></p><p id="ac-say" role="status"></p>';
-  if ($('#ac-who') || el.querySelector('#ac-who')) el.querySelector('#ac-who').textContent = user.email;
+  const el = old || Object.assign(document.createElement('section'), { id: 'account' });
+  const html = view(page); if (old && el.dataset.v === html) return;
+  const at = old?.contains(document.activeElement) ? document.activeElement.id : '';
+  el.dataset.v = html; el.innerHTML = html;
+  const who = el.querySelector('#ac-who'); if (who) who.textContent = user.email;
   if (!old) (box.querySelector('.wrap') || box).append(el);
-  setStatus(status); wire(); if (user && !rem && phone.able()) loadRem();
+  setStatus(status); wire(); if (at) document.getElementById(at)?.focus({ preventScroll: true });
 }
 export const plain = e => { const c = e?.code || '', m = e?.message || '';
   if (c === 'invalid_credentials') return 'That email and password don’t match.';
@@ -179,35 +183,37 @@ export const plain = e => { const c = e?.code || '', m = e?.message || '';
 async function run(b, fn) { if (b) b.disabled = true; say(''); try { await client(); await fn(); } catch (e) { say(plain(e)); } finally { if (b) b.disabled = false; } }
 const ok = r => { if (r.error) throw r.error; return r.data; };
 function wire() {
-  for (const d of document.querySelectorAll('#account details')) d.ontoggle = () => { folds[d.dataset.f] = d.open; $('#account').dataset.v = view(); };
   const on = (id, ev, fn) => { const e = $('#ac-' + id); if (e) e['on' + ev] = fn; }, creds = () => ({ email: $('#ac-email').value.trim(), password: $('#ac-pw').value });
   const filled = () => { const { email, password } = creds(); if (!/^\S+@\S+$/.test(email)) { say('Enter your email address.'); return false; } if (password.length < 8) { say('Your password needs at least 8 characters.'); return false; } return true; };
   on('in', 'submit', e => { e.preventDefault(); if (filled()) run(e.submitter, async () => { const c = creds(); document.activeElement.blur(); ok(await sb.auth.signInWithPassword(c)); }); });
   on('forgot', 'click', e => { const { email } = creds(); if (!/^\S+@\S+$/.test(email)) return say('Enter your email address first.'); run(e.currentTarget, async () => { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: site })); say('Check your email for a link to set a new password.'); }); });
   on('new', 'submit', e => { e.preventDefault(); const pw = $('#ac-pw2').value; if (pw.length < 8) return say('Your password needs at least 8 characters.'); run(e.submitter, async () => { ok(await sb.auth.updateUser({ password: pw })); recovering = false; document.activeElement.blur(); mount(); say('Password saved.'); }); });
-  const setPrefs = () => run(null, async () => { const next = { on: $('#ac-on').checked, at: $('#ac-at').value }; const r = await sb.from('profiles').update({ review_on: next.on, review_at: next.at, tz: zone() }).eq('user_id', user.id).select('review_on'); if (r.error || !r.data.length) { mount(); $('#ac-on').checked = prefs.on; $('#ac-at').value = prefs.at; throw r.error || new Error('try again in a moment'); } prefs = next; $('#account').dataset.v = view(); say(next.on ? `You’ll get your review every evening at ${$('#ac-at').selectedOptions[0].text}.` : 'Evening email is off.'); });
+  const setPrefs = () => run(null, async () => {
+    const next = { on: $('#ac-on').checked, at: $('#ac-at')?.value ?? prefs.at }, r = await sb.from('profiles').update({ review_on: next.on, review_at: next.at, tz: zone() }).eq('user_id', user.id).select('review_on');
+    if (r.error || !r.data.length) { if ($('#ac-on')) $('#ac-on').checked = prefs.on; if ($('#ac-at')) $('#ac-at').value = prefs.at; throw r.error || new Error('try again in a moment'); }
+    const was = prefs; prefs = next; mount(); if (was.on && next.on) say('Saved');
+  });
   on('on', 'change', setPrefs); on('at', 'change', setPrefs);
-  const near = fn => e => { const b = e.currentTarget; b.disabled = true; const p = t => { const x = $('#ac-rsay'); if (x) x.textContent = t; }; p(''); fn(p).catch(e => p(e.plain || !navigator.onLine ? (navigator.onLine ? `Reminders are off: ${e.message}.` : 'You’re offline. Try again when you’re connected.') : `That didn’t work: ${e.message || 'unknown error'}.`)).finally(() => { b.disabled = false; }); };
-  on('ron', 'click', near(async p => { await phoneOn(); p('Reminders are on'); }));
-  on('roff', 'click', near(async p => { await phoneOff(); await loadRem(); p('Reminders are off'); }));
-  on('rtest', 'click', near(async p => { const r = await ask('test'), n = r.ok ? (await r.json()).sent : 0; p(r.status === 429 ? 'You just sent one. Wait a few seconds.' : n ? 'Sent' : 'It couldn’t be delivered. Turn reminders off and on again.'); }));
-  const setTimes = near(async p => { const t = $('#ac-rt').value, h = $('#ac-rh').value; ok(await sb.from('reminders').upsert({ train_at: t || null, habits_at: h || null, tz: zone() }, { onConflict: 'user_id' })); rem = { ...rem, train: t, habits: h }; if ($('#account')) $('#account').dataset.v = view(); p('Saved.'); });
+  const near = fn => e => { const b = e.currentTarget; b.disabled = true; fn(say, b).catch(e => { if (b.id === 'ac-ron') b.checked = !!rem?.on; say(e.plain || !navigator.onLine ? (navigator.onLine ? `Reminders are off: ${e.message}.` : 'You’re offline. Try again when you’re connected.') : `That didn’t work: ${e.message || 'unknown error'}.`); }).finally(() => { b.disabled = false; }); };
+  on('ron', 'change', near(async (p, b) => { if (b.checked) await phoneOn(); else { await phoneOff(); await loadRem(); } }));
+  on('rtest', 'click', near(async p => { const r = await ask('test'), n = r.ok ? (await r.json()).sent : 0; p(r.status === 429 ? 'You just sent one. Wait a few seconds.' : n ? 'Sent' : 'It didn’t arrive. Switch reminders off and on again.'); }));
+  const setTimes = near(async p => { const t = $('#ac-rt').value, h = $('#ac-rh').value; ok(await sb.from('reminders').upsert({ train_at: t || null, habits_at: h || null, tz: zone() }, { onConflict: 'user_id' })); rem = { ...rem, train: t, habits: h }; mount(); p('Saved'); });
   on('rt', 'change', setTimes); on('rh', 'change', setTimes);
-  on('sync', 'click', () => sync());
+  on('sync', 'click', e => { const b = e.currentTarget; b.disabled = true; sync().finally(() => { b.disabled = false; toast(status); }); });
   on('test', 'click', e => run(e.currentTarget, async () => {
     await sync();
     const { data: { session } } = await sb.auth.getSession();
     const r = await fetch(URL_ + '/functions/v1/evening-review', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: '{}' });
     say({ 200: `Sent to ${user.email}. Check spam if you don’t see it.`, 429: 'You just sent one. Wait a minute.', 503: 'Email isn’t set up yet: the Resend key is missing in Supabase.' }[r.status] || 'The email couldn’t be sent. Check that you signed up to Resend with this same address.');
   }));
-  on('out', 'click', e => run(e.currentTarget, async () => { await sync(); await phoneOff().catch(() => {}); await sb.auth.signOut({ scope: 'local' }); mount(); say(''); }));
+  on('out', 'click', e => { const b = e.currentTarget; confirmBox('Sign out?', 'Your workouts stay saved in your account.', 'Sign out', () => run(b, async () => { await sync(); await phoneOff().catch(() => {}); await sb.auth.signOut({ scope: 'local' }); mount(); })); });
 }
 const box = $('#main');
 if (box) new MutationObserver(() => { if (!$('#account')) mount(); }).observe(box, { childList: true });
 
 /* ---------- start ---------- */
 const back = location.hash;
-if (/[#&]error_description=/.test(back)) { location.hash = '#settings'; setTimeout(() => say('That email link has expired or was already used. Try signing in, or ask for a new one.'), 300); }
+if (/[#&]error_description=/.test(back)) { location.hash = '#settings-account'; setTimeout(() => say('That email link has expired or was already used. Try signing in, or ask for a new one.'), 300); }
 // Saved workouts couldn't be read, so this device starts empty. Forget what it had synced, or that would look like deleting them all.
 if (S.damaged) write(blank());
 let known = false; try { known = !!localStorage.getItem(AUTH); } catch {}
