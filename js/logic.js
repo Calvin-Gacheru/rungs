@@ -126,6 +126,8 @@ export const estimate = p => Math.round(3 + p.items.reduce((a, i) => a + i.sets,
 export function order(items, own = false) {
   const steps = [];
   for (let i = 0; i < items.length;) {
+    // Exercises in the same block take turns, a set each, until the block is done.
+    if (Number.isInteger(items[i].block)) { let j = i; while (items[j + 1]?.block === items[i].block) j++; for (let s = 0; s < Math.max(...items.slice(i, j + 1).map(x => x.sets)); s++) for (let k = i; k <= j; k++) if (s < items[k].sets) steps.push({ i: k, s }); i = j + 1; continue; }
     const join = i + 1 < items.length && (!own || items[i].pair), pair = join ? [i, i + 1] : [i];
     for (let s = 0; s < Math.max(...pair.map(k => items[k].sets)); s++)
       for (const k of pair) if (s < items[k].sets) steps.push({ i: k, s, ...(own && join && k === i && s < items[i + 1].sets && { go: true }) });
