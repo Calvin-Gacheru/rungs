@@ -135,8 +135,7 @@ function remView() {
   if (remBad) return `${main}<p class="foot">Couldn’t load your reminders. Check your connection.</p>`;
   if (!on) return `${main}<p class="foot">${phone.blocked() ? 'Notifications are blocked. Allow them for Rungs in your phone’s settings.' : 'For workouts, habits, and your rest timer when you switch apps.'}</p>`;
   return `${main}<div class="group">${pick('rt', 'Workouts', 'Training days', times('rt', rem.train))}${pick('rh', 'Unfinished habits', 'Every day', times('rh', rem.habits))}</div>
-    <p class="foot">Set a time for a single habit in <a href="#habits">Habits</a>.</p>
-    <div class="group list">${btn('rtest', 'Send a test')}</div>`;
+    <p class="foot">Set a time for a single habit in <a href="#habits">Habits</a>.</p>`;
 }
 
 /* ---------- settings section ---------- */
@@ -150,7 +149,7 @@ function view(page) {
   if (page === 'reminders') return remView();
   return `<div class="group"><div class="go-row who"><i class="face">${face()}</i><span><h3 id="ac-who"></h3><small class="soft" id="ac-status" role="status"></small></span></div></div>
     <div class="group">${flip('on', 'Evening review', 'A daily email', prefs?.on, !prefs)}${prefs?.on ? pick('at', 'Send at', '', `<select id="ac-at">${hours(prefs.at)}</select>`) : ''}</div>
-    <div class="group list">${prefs?.on ? btn('test', 'Send today’s review now') : ''}${btn('sync', 'Sync now')}</div>
+    <div class="group list">${btn('sync', 'Sync now')}</div>
     <div class="group list">${btn('out', 'Sign out', 'bad')}</div>`;
 }
 const face = () => (/[a-z]/i.exec(user?.email || '')?.[0] || '').toUpperCase() || icon('person');
@@ -196,16 +195,9 @@ function wire() {
   on('on', 'change', setPrefs); on('at', 'change', setPrefs);
   const near = fn => e => { const b = e.currentTarget; b.disabled = true; fn(say, b).catch(e => { if (b.id === 'ac-ron') b.checked = !!rem?.on; say(e.plain || !navigator.onLine ? (navigator.onLine ? `Reminders are off: ${e.message}.` : 'You’re offline. Try again when you’re connected.') : `That didn’t work: ${e.message || 'unknown error'}.`); }).finally(() => { b.disabled = false; }); };
   on('ron', 'change', near(async (p, b) => { if (b.checked) await phoneOn(); else { await phoneOff(); await loadRem(); } }));
-  on('rtest', 'click', near(async p => { const r = await ask('test'), n = r.ok ? (await r.json()).sent : 0; p(r.status === 429 ? 'You just sent one. Wait a few seconds.' : n ? 'Sent' : 'It didn’t arrive. Switch reminders off and on again.'); }));
   const setTimes = near(async p => { const t = $('#ac-rt').value, h = $('#ac-rh').value; ok(await sb.from('reminders').upsert({ train_at: t || null, habits_at: h || null, tz: zone() }, { onConflict: 'user_id' })); rem = { ...rem, train: t, habits: h }; mount(); p('Saved'); });
   on('rt', 'change', setTimes); on('rh', 'change', setTimes);
   on('sync', 'click', e => { const b = e.currentTarget; b.disabled = true; sync().finally(() => { b.disabled = false; toast(status); }); });
-  on('test', 'click', e => run(e.currentTarget, async () => {
-    await sync();
-    const { data: { session } } = await sb.auth.getSession();
-    const r = await fetch(URL_ + '/functions/v1/evening-review', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: '{}' });
-    say({ 200: `Sent to ${user.email}. Check spam if you don’t see it.`, 429: 'You just sent one. Wait a minute.', 503: 'Email isn’t set up yet: the Resend key is missing in Supabase.' }[r.status] || 'The email couldn’t be sent. Check that you signed up to Resend with this same address.');
-  }));
   on('out', 'click', e => { const b = e.currentTarget; confirmBox('Sign out?', 'Your workouts stay saved in your account.', 'Sign out', () => run(b, async () => { await sync(); await phoneOff().catch(() => {}); await sb.auth.signOut({ scope: 'local' }); mount(); })); });
 }
 const box = $('#main');
