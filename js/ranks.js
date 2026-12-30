@@ -1,7 +1,7 @@
 // Ranks: how strong someone is at pushing, pulling, legs and core, and in each muscle. No DOM, no storage: it all follows from
 // saved workouts. Tested in test/ranks.test.js. Names and numbers are Rungs' own judgement, not a published standard.
 import { BY_ID, MUSCLES } from './exercises.js';
-import { CAP } from './coach.js';
+import { CAP, family } from './coach.js';
 
 export const TIERS = ['Ground', 'Foothold', 'Ledge', 'Ridge', 'Summit', 'Skyline', 'Stratosphere', 'Orbit'];
 const TOP = TIERS.length - 1, STEP = ['I', 'II', 'III'], EPS = 1e-9;
@@ -41,6 +41,8 @@ const counts = (x, e) => x.mode && WORTH[e.id] && (!e.by || (e.by === 'rep' && x
 export function ranks(sessions) {
   const lifts = Object.fromEntries(Object.keys(LIFTS).map(k => [k, null])), muscles = Object.fromEntries(Object.keys(MUSCLES).map(m => [m, null]));
   const up = (o, k, n) => { if (k in o && (o[k] === null || n > o[k])) o[k] = n; };
+  // The kinds of one lift share the reps of a big evening, so together they count as one total.
+  for (const x of sessions) for (const k in family) { const l = x.ex.filter(e => family[k].includes(e.id) && !e.by && counts(x, e)); if (l.length > 1) up(lifts, k, at(l.reduce((n, e) => n + e.sets.reduce((a, b) => a + b, 0) * WORTH[e.id].x, 0), LIFTS[k].day)); }
   for (const x of sessions) for (const e of x.ex) {
     if (!counts(x, e)) continue; const { k, x: worth, own } = WORTH[e.id], L = LIFTS[k];
     const big = worth <= (k === 'core' ? 4 : 1.5) ? e.sets.reduce((a, b) => a + b, 0) * worth : 0; // a whole workout's total is about endurance, so the hardest versions rank by their best set

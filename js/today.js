@@ -31,8 +31,8 @@ const hero = (title, text, button, links, id) => `<section class="court day"><di
 const go = (t, d, x = '') => `<button class="btn go" data-do="${d}" ${x}>${t}</button>`;
 const mins = w => C.minutes(w, cfg().guide && !w.short);
 function sum(w) {
-  const b = w.items.find(it => it.per), n = w.items.length;
-  return `${w.easy ? 'Easier week, half the sets. ' : ''}${b ? `${total(b)} ${BY_ID[b.id].name.toLowerCase()}s and ${n - 1} more exercises` : plural(n, 'exercise')}${w.cardio ? ' plus cardio' : ''}, about ${mins(w)} minutes`;
+  const l = w.items.filter(it => it.kind), b = l[0], n = w.items.length, reps = l.reduce((a, it) => a + (it.per ? total(it) : it.sets * it.target) * (BY_ID[it.id].side ? 2 : 1), 0);
+  return `${w.easy ? 'Easier week, half the sets. ' : ''}${b ? `${reps} ${C.NAMES[b.kind]}${l.length > 1 ? ` in ${l.length} kinds` : ''} and ${n - l.length} more exercises` : plural(n, 'exercise')}${w.cardio ? ' plus cardio' : ''}, about ${mins(w)} minutes`;
 }
 export function today() {
   const running = st().active, s = C.status(coached(), Date.now()); let top;
