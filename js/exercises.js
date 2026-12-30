@@ -78,7 +78,7 @@ export const EXERCISES = [
   x('hanging-leg-raise', 'abs', 'Hanging leg raise', 5, 10, 'abs hipflexors', 'forearms obliques', 4, 'bar', 'Hang from the bar and raise straight legs to hip height or higher.', 'Using swing in place of your abs.'),
   x('l-sit', 'abs', 'L-sit', 8, 20, 'abs hipflexors', 'triceps quads', 5, 'blocks', 'Press down on two sturdy blocks or chairs and hold your legs straight out.', 'Shoulders shrugged up to your ears.', { hold: true }),
   // Ab variants
-  x('side-plank', 'abs', 'Side plank', 15, 45, 'obliques', 'abs shoulders glutes', 2, '', 'On one forearm, body in a straight line. Count the seconds on each side.', 'Bottom hip dropping.', { from: 0, hold: true, side: true }),
+  x('side-plank', 'abs', 'Side plank', 15, 45, 'obliques', 'abs shoulders glutes', 2, '', 'On one forearm, body in a straight line from head to feet.', 'Bottom hip dropping.', { from: 0, hold: true, side: true }),
   x('bicycle-crunch', 'abs', 'Bicycle crunch', 10, 20, 'obliques abs', 'hipflexors', 2, '', 'Bring your opposite elbow and knee together while the other leg extends. Count reps on each side.', 'Pulling on your neck.', { from: 1, side: true }),
   x('mountain-climber', 'abs', 'Mountain climber', 10, 20, 'abs hipflexors', 'shoulders quads', 2, '', 'From the top of a push-up, drive one knee at a time to your chest. Count reps on each side.', 'Hips bouncing up.', { from: 1, side: true }),
 

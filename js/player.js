@@ -122,26 +122,28 @@ function timed(a) {
 
 /* ---------- sets and reps ---------- */
 function setsView(a) {
-  const all = steps(a), k = curStep(a), it = a.items[k.i], e = BY_ID[it.id], n = a.log.length, goal = L.aim(it, k.s), last = it.max && k.s === it.sets - 1;
+  const all = steps(a), k = curStep(a), it = a.items[k.i], e = BY_ID[it.id], n = a.log.length, goal = L.aim(it, k.s), last = it.max && k.s === it.sets - 1, sided = e.hold && e.side;
   let b;
   if (a.phase === 'rest') b = `<p class="tag">Rest</p><div class="big clock" id="clock" role="timer"></div><div class="drain"><i id="drain"></i></div>
     <div class="row"><button class="btn" data-do="more">+15 seconds</button><button class="btn go" style="margin:0" data-do="skip">Start next set</button></div>
     ${nextUp(e.id, `Set ${k.s + 1} of ${it.sets}, ${goal} ${unit(e)}`)}<div class="row"><button class="link" data-do="undo">Undo last set</button><button class="link" data-do="pause">Pause</button></div><div id="away"></div>`;
+  else if (sided && a.phase === 'hold') b = `${figure(e.id, { move: true, label: e.name })}<div><p class="tag on" id="lbl"></p><h1 style="margin-top:10px">${e.name}</h1></div><div class="big clock" id="clock" role="timer"></div><div class="drain"><i id="drain"></i></div><button class="btn" data-do="stopside">Stop</button>`;
+  else if (sided && a.side) b = `${figure(e.id, { move: true, label: e.name })}<div><h1>Switch sides</h1><p style="margin-top:6px">${e.name}, set ${k.s + 1} of ${it.sets}</p></div><div class="big clock">${a.side}</div><button class="btn go" data-do="hold">Start other side</button><button class="link" data-do="redo">Redo first side</button>`;
   else {
     a.value ??= goal;
     b = `${figure(e.id, { move: true, label: e.name })}<div><h1>${e.name}</h1><p style="margin-top:6px">Set ${k.s + 1} of ${it.sets}. ${last ? `As many as you can, at least ${goal}.` : ours(a.src) && a.src !== 'morning' && !it.per && !e.hold ? `Aim for ${goal} or more${e.side ? ' each side' : ''}.<br>Stop with 1 to 3 good reps left.` : `Aim for ${goal} ${unit(e)}.`}${it.load ? '<br>Wear a loaded backpack. Start light.' : ''}</p></div>
     ${a.phase === 'hold' ? `<div class="big clock" id="clock" role="timer">0</div><button class="btn go" data-do="stophold">Stop and log</button>` : `
     <div class="count"><button data-do="less" aria-label="One less">−</button><output class="big" id="val" aria-live="polite">${a.value}</output><button data-do="plus" aria-label="One more">+</button></div>
-    ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">Start timer</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}
+    ${e.hold ? `<div class="row" style="justify-content:center"><button class="btn go" style="margin:0" data-do="hold">${sided ? 'Start first side' : 'Start timer'}</button><button class="btn" data-do="log">Log <span id="lv">${a.value}</span> seconds</button></div>` : `<button class="btn go" data-do="log">Log <span id="lv">${a.value}</span> reps</button>`}
     ${k.s ? '' : `<p class="small soft">${e.how}</p>`}
     <div class="alts">${(ours(a.src) ? [-1] : [-1, 1]).map(d => { const o = L.neighbour(e.id, d, cfg()); return o && !a.items.some(x => x.id === o.id) && !a.log.some(l => l.i === k.i) ? `<button class="btn step" data-do="tune" data-id="${o.id}"><span>${d < 0 ? 'Easier' : 'Harder'}</span>${o.name}</button>` : ''; }).join('')}${ours(a.src) && !it.per && !a.log.some(l => l.i === k.i) ? '<button class="btn step" data-do="swapset"><span>Swap</span>Other exercises</button>' : ''}</div><div class="row">${n ? '<button class="link" data-do="undo">Undo last set</button><button class="link" data-do="end">Finish early</button>' : ''}</div>`}`;
   }
   page(bar(n, all.length, `${n} of ${all.length} sets done`), b, a.phase === 'rest' ? ' resting' : '');
   offerAlerts();
-  const key = `${a.start}${n}${a.phase}`;
-  if (spoke !== key) { spoke = key; if (a.phase === 'rest') { if (a.until - Date.now() > (a.dur - 1.5) * 1000) say(`Rest. Next, ${e.name}.`); } else if (a.phase === 'set') say(`${e.name}. ${goal} ${e.hold ? 'seconds' : 'reps'}.`); }
+  const key = `${a.start}${n}${a.phase}${a.side || ''}`;
+  if (spoke !== key) { spoke = key; if (a.phase === 'rest') { if (a.until - Date.now() > (a.dur - 1.5) * 1000) say(`Rest. Next, ${e.name}.`); } else if (a.phase === 'set') say(a.side ? 'Switch sides.' : `${e.name}. ${goal} ${e.hold ? 'seconds' : 'reps'}.`); }
   if (a.phase === 'rest') { tickRest(a); if (a.phase === 'rest') tickT = setInterval(() => tickRest(a), 200); }
-  if (a.phase === 'hold') tickT = setInterval(() => tickHold(a, goal), 200);
+  if (a.phase === 'hold') { const t = sided ? () => tickSide(a) : () => tickHold(a, goal); t(); if (a.phase === 'hold') { clearInterval(tickT); tickT = setInterval(t, 200); } }
 }
 // Someone resting is about to look at another app: the moment to offer alerts, once per phone.
 function offerAlerts() {
@@ -161,11 +163,26 @@ function tickHold(a, goal) {
   const s = Math.floor((Date.now() - a.until) / 1000); S.seen.set(Date.now()); if (!$('#clock')) return clearInterval(tickT); $('#clock').textContent = s;
   if (s !== lastSec) { if (goal >= 20 && s === Math.floor(goal / 2)) say('Halfway'); if (goal - s <= 3 && goal > s) { beep(660); say(String(goal - s)); } if (s === goal) { beep(1180, .4); buzz(300); say('Target reached'); } } lastSec = s;
 }
+// One side at a time: a few seconds to get into position, a countdown, then the other side waits for a tap.
+const LEAD = 5;
+function tickSide(a) {
+  S.seen.set(Date.now()); if (!$('#clock')) return clearInterval(tickT);
+  const goal = a.side || a.value, left = goal - (Date.now() - a.until) / 1000, lead = left > goal, s = Math.ceil(lead ? left - goal : left);
+  if (left <= 0) { clearInterval(tickT); beep(1180, .4); buzz(300); return sideDone(a, goal); }
+  $('#lbl').textContent = lead ? 'Get into position' : a.side ? 'Other side' : 'First side'; $('#clock').textContent = s; $('#drain').style.width = Math.min(100, (left / goal) * 100) + '%';
+  const now = lead ? -s : s; if (now === lastSec) return;
+  if (!lead && lastSec < 0) { beep(1180, .35); say('Go'); }
+  else if (s <= 3 && lastSec) { beep(660); if (!lead) say(String(s)); }
+  else if (!lead && goal >= 20 && s === Math.floor(goal / 2)) say('Halfway');
+  lastSec = now;
+}
+// Both sides count the same, so the shorter one is what gets logged.
+function sideDone(a, n) { a.phase = 'set'; if (a.side) return logSet(Math.min(n, a.side)); a.side = n; save(); player(); }
 function logSet(n) {
   const a = st().active, k = curStep(a), it = a.items[k.i], e = BY_ID[it.id];
   if (!(n > 0)) return toast('Log at least 1, or finish early.');
   const old = Math.max(L.best(it.id, st().sessions), ...a.log.filter(l => l.i === k.i).map(l => l.n));
-  a.log.push({ i: k.i, n }); delete a.value;
+  a.log.push({ i: k.i, n }); delete a.value; delete a.side;
   const record = L.best(it.id, st().sessions) && n > old, next = curStep(a);
   if (next && !k.go) { a.phase = 'rest'; a.dur = it.rest ?? a.rest; a.until = Date.now() + a.dur * 1000; if (!a.dur) a.phase = 'set'; } else a.phase = 'set';
   save(); player();
@@ -212,10 +229,11 @@ Object.assign(act, {
   discard: () => confirmBox('Discard this workout?', 'Logged sets will be lost.', 'Discard', () => { const old = A(); st().active = null; save(); toast('Workout discarded', 'Undo', () => { st().active = old; save(); app.render(); }); location.hash === '#today' ? app.render() : location.hash = '#today'; }),
   up: b => { const e = BY_ID[b.dataset.id]; st().levels[e.group] = e.id; app.changed(); save(); b.textContent = 'Moved up'; b.disabled = true; },
   plus: () => bump(1), less: () => bump(-1), log: () => logSet(A().value),
-  hold: () => { const a = A(); unlock(); a.phase = 'hold'; a.until = now(); save(); player(); },
+  hold: () => { const a = A(); unlock(); const e = BY_ID[a.items[curStep(a).i].id]; if (e.side && !(a.side || a.value > 0)) return toast('Set at least 1 second.'); a.phase = 'hold'; a.until = now() + (e.side ? LEAD * 1000 : 0); save(); player(); },
+  stopside: () => { const a = A(), n = Math.floor((now() - a.until) / 1000); if (n < 1) { a.phase = 'set'; save(); return player(); } sideDone(a, n); }, redo: () => { const a = A(); delete a.side; save(); player(); },
   stophold: () => { const a = A(), n = Math.floor((now() - a.until) / 1000); a.phase = 'set'; if (n < 1) { save(); return player(); } logSet(n); },
   more: () => { const a = A(); a.until += 15000; a.dur += 15; save(); arm(a); tickRest(a); }, skip: () => { unlock(); A().phase = 'set'; save(); player(); },
-  undo: () => { const a = A(), l = a.log.pop(); a.phase = 'set'; a.value = l?.n; save(); player(); },
+  undo: () => { const a = A(), l = a.log.pop(); a.phase = 'set'; a.value = l?.n; delete a.side; save(); player(); },
   tune: b => { const a = A(), it = a.items[curStep(a).i]; it.id = b.dataset.id; delete it.per; it.target = L.target(it.id, st().sessions); delete a.value; spoke = null; save(); player(); },
   swapset: () => { const a = A(), it = a.items[curStep(a).i]; swapSheet(it, { avoid: a.items.map(x => x.id), done: to => {
     const i = a.items.indexOf(it);
