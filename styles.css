@@ -334,7 +334,8 @@ dialog.rankup{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;
 
 /* alive: large lit figures, rings, the resting screen and what a day added up to */
 .lit{position:relative;overflow:hidden}.lit .fig.clip{position:absolute;max-width:none!important;max-height:none!important;min-height:0!important;border-radius:0;margin:0!important}
-.lit::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:lighten;background:radial-gradient(closest-side,#1352d859,#1352d873 50%,#1352d800)}
+/* the light lies on the floor under the figure, never over it, so its colours stay true */
+.lit::after{content:"";position:absolute;z-index:-1;left:var(--x,50%);top:var(--y,90%);width:var(--w,70%);aspect-ratio:5;height:auto;translate:-50% -50%;pointer-events:none;background:radial-gradient(closest-side,#1c5ce6d9,#1352d899 35%,#1352d838 68%,#1352d800)}.lit{isolation:isolate}.lit .fig.clip{background:none;mix-blend-mode:lighten}
 @media(max-width:759px){.day .lit{order:-1;margin-inline:calc(-1*max(18px,env(safe-area-inset-left))) calc(-1*max(18px,env(safe-area-inset-right)));min-height:0}.day h1{font-size:clamp(36px,11.500vw,52px);font-stretch:122%;font-weight:900}}
 @media(min-width:760px){.day .lit,.day .won{grid-area:1/2/5/3;height:460px}}
 .day .t p{font-size:17px}.rankchip{display:grid;place-items:center;width:40px;height:44px}

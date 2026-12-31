@@ -4,13 +4,14 @@ import { FRAMES } from './frames.js';
 import { figure } from './figure.js';
 
 export const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: true };
-// A figure as large as its space allows, lit from behind. fit() sizes it, because each clip leaves a different margin around the body.
+// A figure as large as its space allows, with a pool of light on the floor below it. fit() sizes it, because each clip leaves a different margin around the body.
 export const stage = (id, label) => `<div class="lit" data-fit="${id}">${figure(id, { move: true, label })}</div>`;
 export function fit() {
   for (const box of document.querySelectorAll('.lit[data-fit]')) {
     const v = box.firstElementChild, W = box.clientWidth, H = box.clientHeight, [l, t, r, b] = FRAMES[box.dataset.fit] || [0, 0, 1, 1]; if (!W || !H) continue;
-    const w = Math.min(W * .97 / (r - l), H / (b - t) * 4 / 3, 620), h = w * 3 / 4; // no wider than the clip stays sharp
-    Object.assign(v.style, { width: `${w}px`, height: `${h}px`, left: `${W / 2 - w * (l + r) / 2}px`, top: `${H / 2 - h * (t + b) / 2}px` });
+    const w = Math.min(W * .97 / (r - l), H * .9 / (b - t) * 4 / 3, 620), h = w * 3 / 4; // no wider than the clip stays sharp
+    Object.assign(v.style, { width: `${w}px`, height: `${h}px`, left: `${W / 2 - w * (l + r) / 2}px`, top: `${H * .46 - h * (t + b) / 2}px` });
+    const pool = Math.min(W * .94, Math.max(w * (r - l) * 1.15, 220)); box.style.setProperty('--w', `${pool}px`); box.style.setProperty('--y', `${Math.min(H - pool * .1, H * .46 + h * (b - t) / 2)}px`);
   }
 }
 globalThis.addEventListener?.('resize', fit);
