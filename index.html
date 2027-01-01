@@ -12,9 +12,10 @@
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>try{if(!localStorage.getItem('rungs.auth')&&!/access_token=/.test(location.hash))document.documentElement.setAttribute('data-locked','')}catch(e){document.documentElement.setAttribute('data-locked','')}</script>
-<style>html[data-locked] body>*:not(#lock):not(#slow){display:none!important}</style>
+<style>html[data-locked] body>*:not(#lock):not(#slow):not(#edge){display:none!important}</style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
 <header id="nav"></header>
 <main id="main" tabindex="-1"><noscript>Rungs needs JavaScript to run.</noscript></main>
